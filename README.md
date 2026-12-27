@@ -41,11 +41,12 @@ Your pain is not evidence. The chat bot can't report you, a therapist sees only 
 - Journals encrypted on the device with a passphrase (AES-256-GCM, with a PBKDF2-SHA-256 key at 600,000 rounds)
 - Password-encrypted backup files and restore
 - Lock screen, Quick Exit, full data wipe, and a 988 button that works while locked
+- Auto-lock after inactivity (Off, 5, 15, or 30 minutes; 5 by default). Time with the screen off or the tab hidden counts, and printing pauses it
 
 ## Still to do
 
 - [ ] Get an outside security review
-- [ ] Lock automatically after a while away
+- [x] Lock automatically after a while away
 - [ ] Make the remaining reset tools interactive (only the breathing dot works today)
 - [ ] Get review from a clinician and from people with lived experience
 

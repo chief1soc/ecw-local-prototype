@@ -10,6 +10,7 @@
 - **Your journal is encrypted on your device.** It opens with a passphrase only you know. We can't open it or reset it.
 - **You can erase it.** One button clears this browser's copy.
 - **If a saved journal ever can't be read, a raw copy is kept.** It may sit in this browser's storage until you delete it in Settings or wipe everything.
+- **Auto-lock keeps a bare timestamp.** To lock all your open tabs together, the app stores the time of your last activity, with no journal content. Wipe All removes it.
 
 ## What we can't promise
 

@@ -1119,6 +1119,15 @@
                 <p class="tiny">There is no reset. If you forget it, nobody can open this journal, including us. Backups keep the password you gave them.</p>
               </form>
               <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+              <h3>Auto-lock</h3>
+              <label for="autolock-select" class="tiny" style="display:block;margin-top:4px;margin-bottom:6px;">Auto-lock after inactivity. Time spent with the screen off or the tab hidden counts.</label>
+              <select id="autolock-select" style="margin-bottom:12px;">
+                <option value="0">Off</option>
+                <option value="5">5 min</option>
+                <option value="15">15 min</option>
+                <option value="30">30 min</option>
+              </select>
+              <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
               <h3>Quick Exit Note</h3>
               <p class="tiny" style="margin-top:4px;margin-bottom:12px;">
                 Quick Exit locks the app and clears the screen, then replaces this page with <code>https://weather.com</code>. Because it replaces the page instead of adding a new one, this app is removed from your Back history: pressing Back goes to whatever page you were on before it, not to the lock screen. If you opened this file directly, Back may have nowhere to go. Honest note: web pages cannot erase your browser history.
@@ -1310,6 +1319,7 @@
         st.draft = st.draft || '';
         st.pending = st.pending || null; // a drafted entry waiting for a yes
         st.asked = st.asked || [];
+        st.autoLockMinutes = [0, 5, 15, 30].includes(st.autoLockMinutes) ? st.autoLockMinutes : 5;
         delete st.pin; // older versions kept the PIN next to the data
         return st;
       }
@@ -1325,6 +1335,7 @@
           backupReminder: false,
           silencePref: 'soft',
           boundaryMode: 'neutral',
+          autoLockMinutes: 5, // 0 = off
           roster: {
             primaryBuddyId: 'b1',
             buddies: [
@@ -1629,7 +1640,7 @@
         appEl.classList.remove('blurred');
         appEl.inert = false;
         $('pin-input').value = ''; $('pin-confirm').value = '';
-        cursor = todayKey();
+        cursor = todayKey(); markActive(true);
         askHidden = false; askIndex = null; editingDraft = false; editingEntry = null; archiveGroup = 'all';
         nextQuestion();
         $('chat-input').value = state.draft || '';
@@ -1720,6 +1731,7 @@
       });
       function eraseAll() {
         UNREADABLE_SLOTS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); // wipe means wipe
+        try { localStorage.removeItem(STORAGE_KEY + '_activity'); } catch (e) {}
         writeGen++; // cancels any save still in progress
         nextWrite = null;
         locked = true;
@@ -1733,6 +1745,62 @@
         writeGen++; nextWrite = null;
         locked = true;
         lockApp().then(() => { $('pin-error').textContent = 'Locked because this journal was used in another tab.'; });
+      });
+
+      // =====================================================================
+      // Auto-lock after inactivity. Uses the wall clock, so sleep and hidden tabs count.
+      // =====================================================================
+      const ACTIVITY_KEY = STORAGE_KEY + '_activity'; // a bare timestamp, shared so a busy tab keeps idle tabs awake
+      const printMq = window.matchMedia('print');
+      let lastActiveAt = Date.now(), lastStamp = 0, hiddenAt = null, printing = false;
+      const isPrinting = () => printing || printMq.matches;
+
+      function markActive(force) {
+        const n = Date.now();
+        if (!force && n - lastStamp < 10000) return; // at most once every 10 seconds
+        lastStamp = lastActiveAt = n;
+        try { localStorage.setItem(ACTIVITY_KEY, String(n)); } catch (e) {}
+      }
+      function lastActivity() { // newest activity in any tab
+        let t = lastActiveAt;
+        try { t = Math.max(t, Number(localStorage.getItem(ACTIVITY_KEY)) || 0); } catch (e) {}
+        return t;
+      }
+      function idleLimit() { return (state.autoLockMinutes || 0) * 60000; }
+
+      function autoLock() {
+        const m = mode();
+        lockApp().then(() => {
+          $('pin-error').textContent = m === 'vault'
+            ? 'Locked after sitting idle. Enter your passphrase to pick back up.'
+            : 'Locked after sitting idle. Enter your PIN to pick back up.';
+        });
+      }
+      function checkIdle() {
+        if (locked || isPrinting()) return;
+        const limit = idleLimit();
+        if (limit && Date.now() - lastActivity() >= limit) autoLock();
+      }
+      function onReturn() { // tab visible again, or restored from the back/forward cache
+        const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+        hiddenAt = null;
+        if (locked || isPrinting()) return;
+        const limit = idleLimit();
+        if (limit && (away >= limit || Date.now() - lastActivity() >= limit)) autoLock();
+      }
+      ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(ev =>
+        window.addEventListener(ev, () => { if (!locked) markActive(false); }, { capture: true, passive: true }));
+      setInterval(checkIdle, 15000);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else onReturn(); });
+      window.addEventListener('pagehide', () => { hiddenAt = Date.now(); });
+      window.addEventListener('pageshow', onReturn);
+      // Printing pauses the countdown, and finishing a print counts as being here.
+      window.addEventListener('beforeprint', () => { printing = true; });
+      window.addEventListener('afterprint', () => { printing = false; markActive(true); });
+      printMq.addEventListener('change', e => { if (!e.matches) markActive(true); });
+      $('autolock-select').addEventListener('change', e => {
+        state.autoLockMinutes = +e.target.value; saveState(); markActive(true);
+        toast(state.autoLockMinutes ? `Auto-lock set to ${state.autoLockMinutes} min.` : 'Auto-lock is off.');
       });
 
       // Crisis Modals
@@ -3006,6 +3074,7 @@
         document.getElementById('last-backup-label').textContent = state.lastBackup || 'Never';
         $('silence-pref').value = state.silencePref;
         $('boundary-wording').value = state.boundaryMode;
+        $('autolock-select').value = String(state.autoLockMinutes);
         $('backup-reminder-toggle').checked = state.backupReminder;
         $('demo-pass-note').style.display = state.isDemo ? '' : 'none';
         $('pass-form').style.display = state.isDemo ? 'none' : '';
