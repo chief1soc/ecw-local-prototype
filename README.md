@@ -2,7 +2,7 @@
 
 A private, offline journal for people living with trauma, built by Ethos Creative Works. No accounts, no cloud, and nothing shared unless the user chooses to export or show it.
 
-> **Early prototype. Please use sample data only.** It has not been tested with real users, or reviewed by a clinician or an outside security expert.
+> **For adults 18 and over. Early prototype, so please use sample data only.** It has not been tested with real users, or reviewed by a clinician or an outside security expert.
 >
 > **If you need help now (US):** call or text **988**. Veterans can call 988 and press 1. In immediate danger, call 911. This app does not contact anyone for you.
 
