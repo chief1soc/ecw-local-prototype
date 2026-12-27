@@ -24,12 +24,15 @@ Your pain is not evidence. The chat bot can't report you, a therapist sees only 
 - **No red flags for quiet days.** Gaps show in a neutral color, and you can fill them in later or leave them.
 - **A slip doesn't erase progress.** Tracking can be paused, and logged days stay on the board.
 - **Works alone.** Adding people is optional, and everyone starts with zero access.
-- **Nothing is final until you say so.** Rough or late-night drafts can wait in Hold for Review.
+- **Nothing is final until you say so.** The chat bot drafts an entry in your exact words, and it goes to your archive only if you say yes.
 
 ## What works now
 
 - Day, Week, Month, and Year views, with quiet stretches you can fill in later
 - A 60-minute session with a live bar showing writing and quiet time
+- One question at a time (feelings, today, good things, moving forward), always skippable
+- Drafts in your own words that wait for your okay: Save, Edit, Hold for Review, or Delete
+- My Archive, with search and filters for every entry you chose to save
 - Journal chat with simple scripted replies (no AI, and keyword matching will miss things)
 - Friction Points, outlets, and plain-language substance tracking
 - Therapist Bulletins with dated follow-up notes

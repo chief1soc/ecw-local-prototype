@@ -539,10 +539,18 @@
       border-radius: 10px;
       font-size: 0.85rem;
       max-width: 88%;
+      overflow-wrap: anywhere;
     }
     .msg.user { align-self: flex-end; background: var(--bg-elevated); border: 1px solid var(--border); }
     .msg.bot { align-self: flex-start; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); }
     .msg.pause { align-self: center; background: var(--slate-gap-bg); color: var(--text-secondary); font-size: 0.76rem; border: 1px dashed var(--slate-gap); }
+
+    /* Questions and draft entries */
+    .ask, .draft { border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.06); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 10px; }
+    .draft { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.07); }
+    .ask p, .draft p { font-size: 0.92rem; margin: 2px 0 10px; }
+    .entry-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; }
+    .clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 
     /* Form Controls */
     .input, textarea, select {
@@ -737,6 +745,7 @@
       <aside class="sidebar">
         <nav class="nav-list" aria-label="Primary">
           <button class="nav-btn active" data-view="timeline">Timeline &amp; Session <span class="nav-badge">5-tier</span></button>
+          <button class="nav-btn" data-view="archive">My Archive</button>
           <button class="nav-btn" data-view="friction">Friction &amp; Outlets</button>
           <button class="nav-btn" data-view="hold">Hold for Review <span id="hold-count" class="nav-badge">0</span></button>
           <button class="nav-btn" data-view="bulletin">Badges &amp; Bulletin</button>
@@ -825,12 +834,16 @@
                 <p id="session-note" class="tiny" style="margin-bottom:12px;"></p>
 
                 <div id="chat-log" class="chat-log"></div>
+                <div id="ask-box"></div>
+                <div id="draft-box"></div>
                 <div class="row">
                   <input id="chat-input" class="input" style="flex:1;" placeholder="Type straight talk here (stays 100% local)..." />
                   <button id="chat-send-btn" class="btn primary">Send</button>
                 </div>
                 <div class="row" style="margin-top:8px;">
                   <button id="park-hold-btn" class="btn small subtle">Park Draft in Hold for Review</button>
+                  <button id="chat-to-entry-btn" class="btn small subtle">Turn This Chat Into an Entry</button>
+                  <button id="clear-chat-btn" class="btn small subtle">Clear Chat</button>
                 </div>
               </div>
 
@@ -885,6 +898,21 @@
               </div>
               <div id="sleep-log-output" class="tiny" style="margin-top:8px;"></div>
             </div>
+          </div>
+        </section>
+
+        <!-- ==================== MY ARCHIVE ==================== -->
+        <section id="view-archive" class="view">
+          <div class="section-head">
+            <div>
+              <h1>My Archive</h1>
+              <p>Every entry you chose to save, in your own words. Nothing gets here without your okay.</p>
+            </div>
+          </div>
+          <div class="card">
+            <input id="archive-search" class="input" type="search" placeholder="Search your entries..." aria-label="Search your entries" style="margin-bottom:10px;" />
+            <div id="archive-filters" class="row" style="gap:6px;margin-bottom:14px;"></div>
+            <div id="archive-list"></div>
           </div>
         </section>
 
@@ -968,12 +996,12 @@
           <div class="section-head">
             <div>
               <h1>Hold for Review Queue</h1>
-              <p>Park late-night, exhausted, or rough-draft entries here. Nothing leaves Hold automatically.</p>
+              <p>Park late-night, exhausted, or rough-draft entries here. Nothing goes to your archive until you save it.</p>
             </div>
           </div>
           <div class="card">
             <div class="row" style="margin-bottom:12px;">
-              <input id="hold-new-input" class="input" style="flex:1;" placeholder="Write a draft to cool off before verifying..." />
+              <input id="hold-new-input" class="input" style="flex:1;" placeholder="Write something to look at later..." />
               <button id="hold-add-btn" class="btn small primary">Save to Hold</button>
             </div>
             <div id="hold-list"></div>
@@ -1232,6 +1260,8 @@
         st.sessions = st.sessions || [];
         st.live = st.live || null;
         st.draft = st.draft || '';
+        st.pending = st.pending || null; // a drafted entry waiting for a yes
+        st.asked = st.asked || [];
         delete st.pin; // older versions kept the PIN next to the data
         return st;
       }
@@ -1240,6 +1270,8 @@
         const T = todayKey(), ago = n => addDays(T, -n);
         return {
           draft: '',
+          pending: null,
+          asked: [],
           isDemo: true,
           lastBackup: null,
           backupReminder: false,
@@ -1287,7 +1319,11 @@
             [25, 'Long day, kept it short'], [27, 'Garage time helped'], [31, 'Checked in'],
             [33, 'Crowded store, stayed anyway'], [38, 'Checked in'], [44, 'Therapy day'], [45, 'Tired but okay'],
             [52, 'Checked in'], [58, 'Good walk'], [66, 'First week using this']
-          ].map(([n, summary]) => ({ date: ago(n), summary })),
+          ].map(([n, summary]) => ({ date: ago(n), summary })).concat([
+            { date: ago(2), q: 'What went okay today, even a little?', group: 'good', summary: 'Got the bike chain back on. Felt good to finish something.' },
+            { date: ago(5), q: 'What are you learning or reading?', group: 'forward', summary: 'Watching videos on small engine repair.' },
+            { date: ago(7), q: 'How did things go with the people around you?', group: 'today', summary: 'Called my sister. We mostly laughed.' }
+          ]),
           sleepLogs: [{ date: ago(3), tag: '3 a.m. wake-up' }],
           sessions: [
             { id: 's1', date: ago(1), length: 2520, spans: [[0, 660], [1080, 1620], [1980, 2520]] }
@@ -1469,6 +1505,7 @@
       function clearScreen() {
         state = getEmptyState();
         activeGap = null;
+        editingEntry = null; editingDraft = false; askIndex = null;
         document.querySelectorAll('#app input, #app textarea, .modal-backdrop input, .modal-backdrop textarea').forEach(el => {
           if (el.type !== 'checkbox') el.value = '';
         });
@@ -1504,6 +1541,8 @@
         appEl.inert = false;
         $('pin-input').value = ''; $('pin-confirm').value = '';
         cursor = todayKey();
+        askHidden = false; askIndex = null; editingDraft = false; editingEntry = null; archiveGroup = 'all';
+        nextQuestion();
         $('chat-input').value = state.draft || '';
         document.querySelector('.nav-btn[data-view="timeline"]').click(); // always open on the journal
         showTier('hour');
@@ -1846,7 +1885,7 @@
             const k = addDays(start, i), d = data.ix[k], st = dayStatus(k, data);
             h += `<button ${cellAttrs(k, data)}><strong>${longDay(k)}</strong>
               ${STATUS_TEXT[st] ? `<span class="tiny">${STATUS_TEXT[st]}</span>` : ''}
-              <span>${escapeHtml(daySummary(d))}</span>
+              <span class="clamp">${escapeHtml(daySummary(d))}</span>
               ${d && d.pins.length ? `<span class="tiny">📍 ${escapeHtml(d.pins[0])}</span>` : ''}</button>`;
           }
           strip.innerHTML = `<div class="week-grid">${h}</div>`;
@@ -1892,7 +1931,7 @@
           d.sessions.forEach(x => items.push(`<div class="item-card"><strong>Session · ${minutes(x.length)}</strong>
             <div class="hour-bar" style="margin:0;" role="img" aria-label="${sessionText(x.spans, x.length)}">${barHtml(x.spans, x.length)}</div>
             <span class="tiny">${sessionText(x.spans, x.length)}</span></div>`));
-          d.notes.forEach(x => items.push(`<div class="item-card"><div class="item-top"><span style="flex:1;overflow-wrap:anywhere;">${escapeHtml(x.summary)}</span>
+          d.notes.forEach(x => items.push(`<div class="item-card"><div class="item-top"><div style="flex:1;min-width:0;">${x.q ? `<div class="tiny">${escapeHtml(x.q)}</div>` : ''}<div class="entry-text">${escapeHtml(x.summary)}</div></div>
             <button class="btn small subtle" data-del-note="${state.days.indexOf(x)}">Delete</button></div></div>`));
           if (d.messages) items.push(`<div class="item-card">${d.messages} journal message${d.messages > 1 ? 's' : ''} in the chat</div>`);
           d.sleep.forEach(x => items.push(`<div class="item-card">Night: ${escapeHtml(x)}</div>`));
@@ -1902,7 +1941,7 @@
         }
         if (!items.length) items.push(`<div class="item-card"><span>${k === todayKey() ? 'Nothing yet today. No rush.' : "No entries this day, and that's okay."}</span>
           ${st === 'quiet' ? `<div><button class="btn small subtle" data-stretch="${k}">Fill in this stretch</button></div>` : ''}</div>`);
-        return items.join('') + `<div class="row"><input id="day-note-input" class="input" style="flex:1;" aria-label="Add a note to this day" placeholder="Add a note to this day..." />
+        return items.join('') + `<div class="row"><input id="day-note-input" class="input" style="flex:1;" aria-label="Add an entry to this day" placeholder="Add an entry to this day..." />
           <button id="day-note-btn" class="btn small primary">Add</button></div>`;
       }
 
@@ -1913,9 +1952,9 @@
         else if (t.dataset.month) { cursor = t.dataset.month; showTier('month'); }
         else if (t.dataset.stretch) openStretch(t.dataset.stretch);
         else if (t.dataset.delNote) {
-          if (!confirm('Delete this note? This cannot be undone.')) return;
+          if (!confirm('Delete this entry? This cannot be undone.')) return;
           state.days.splice(+t.dataset.delNote, 1);
-          saveState(); renderTimelineOverview();
+          saveState(); renderTimelineOverview(); renderArchive();
         } else if (t.id === 'day-note-btn') addDayNote();
       });
       document.getElementById('timeline-strip').addEventListener('keydown', e => {
@@ -1925,8 +1964,8 @@
         const val = document.getElementById('day-note-input').value.trim();
         if (!val) return;
         state.days.push({ date: cursor, summary: val });
-        saveState(); renderTimelineOverview();
-        toast('Note saved to ' + shortDay(cursor) + '.');
+        saveState(); renderTimelineOverview(); renderArchive();
+        toast('Entry saved to ' + shortDay(cursor) + '.');
       }
       function movePeriod(dir) {
         const c = toDate(cursor);
@@ -2161,18 +2200,211 @@
         if (DISMISSED.test(low)) {
           return "Being dismissed like that hurts. You can keep going, or leave it here for now.";
         }
-        return "Heard. No rushing. You can keep going, or park this in Hold for Review.";
+        return "Heard. No rushing. Keep going if you like. You can turn this into an entry whenever you want.";
       }
+
+      // =====================================================================
+      // One question at a time, then a draft entry the person approves.
+      // The draft is always the person's exact words. Nothing is rewritten or guessed.
+      // =====================================================================
+      const GROUPS = { now: 'Right now', today: 'Today', good: 'Good things', forward: 'Moving forward' };
+      const QUESTIONS = [
+        ['now', 'How do you feel right now?', ['Happy', 'Sad', 'Mad', 'Worried', 'Tired', 'Numb', 'Okay', 'Not sure']],
+        ['now', 'What does your body feel like right now?'],
+        ['now', 'What do you need most right now?', ['Quiet', 'Company', 'Rest', 'To move', 'To vent', 'Not sure']],
+        ['now', "What's taking up the most space in your head?"],
+        ['today', 'Where did you go today?'],
+        ['today', 'What did you do today?'],
+        ['today', 'How did things go with the people around you?'],
+        ['today', 'Was there a hard moment? What was going on right before it?'],
+        ['today', 'What do you want to remember about today?'],
+        ['good', 'What went okay today, even a little?'],
+        ['good', 'Is there anything you feel thankful for?'],
+        ['good', 'What made you smile or laugh lately?'],
+        ['good', "What's something you got done, big or small?"],
+        ['good', 'Who or what helped you lately?'],
+        ['forward', 'What are you learning or reading?'],
+        ['forward', 'What are you working toward?'],
+        ['forward', "What's something you handled differently lately?"],
+        ['forward', 'What have you been doing for fun?'],
+        ['forward', "What's one small thing you'd like to do this week?"]
+      ];
+      let askIndex = null;  // question on screen
+      let askHidden = false; // "Not now" lasts until the next unlock
+      let editingDraft = false;
+
+      function nextQuestion() {
+        const open = QUESTIONS.map((_, i) => i).filter(i => i !== askIndex && !state.asked.includes(i));
+        const from = open.length ? open : QUESTIONS.map((_, i) => i).filter(i => i !== askIndex);
+        askIndex = from[Math.floor(Math.random() * from.length)];
+        state.asked = state.asked.concat(askIndex).slice(-12);
+      }
+
+      function renderAsk() {
+        const box = $('ask-box');
+        if (locked || state.pending) { box.innerHTML = ''; return; }
+        if (askHidden || askIndex === null) {
+          box.innerHTML = '<div style="margin-bottom:10px;"><button class="btn small subtle" data-ask="show">Ask me something</button></div>';
+          return;
+        }
+        const [group, text, picks] = QUESTIONS[askIndex];
+        box.innerHTML = `<div class="ask"><span class="tiny">${GROUPS[group]}</span><p id="ask-text">${escapeHtml(text)}</p>
+          ${picks ? `<div class="row" style="gap:6px;margin-bottom:10px;">${picks.map(x => `<button class="btn small" data-pick="${escapeHtml(x)}">${escapeHtml(x)}</button>`).join('')}</div>` : ''}
+          <div class="row" style="gap:6px;"><button class="btn small subtle" data-ask="next">Another one</button>
+          <button class="btn small subtle" data-ask="hide">Not now</button><span class="tiny">Or type your answer below.</span></div></div>`;
+      }
+      $('ask-box').addEventListener('click', e => {
+        const t = e.target.closest('button');
+        if (!t) return;
+        if (t.dataset.pick) return sendMessage(t.dataset.pick);
+        if (t.dataset.ask === 'hide') askHidden = true;
+        else { askHidden = false; nextQuestion(); }
+        saveState(); renderAsk();
+      });
+
+      function sendMessage(val) {
+        const m = { id: 'm' + Date.now() + Math.random().toString(36).slice(2, 6), role: 'user', text: val, at: Date.now() };
+        state.chat.push(m);
+        noteActivity();
+        if (CRISIS.test(val.toLowerCase().replace(/[\u2018\u2019]/g, "'"))) {
+          // Only the 988 message here. No questions and no push to save anything.
+          askHidden = true;
+          state.chat.push({ role: 'bot', text: scriptedReply(val) });
+        } else if (state.pending) {
+          m.inDraft = true;
+          state.pending.text += '\n' + val;
+          state.chat.push({ role: 'bot', text: 'Added that to your draft.' });
+        } else if (askIndex !== null && !askHidden) {
+          const [group, q] = QUESTIONS[askIndex];
+          m.inDraft = true;
+          state.pending = { q, group, text: val, date: todayKey() };
+          state.chat.push({ role: 'bot', text: q });
+          state.chat.splice(state.chat.indexOf(m), 2, { role: 'bot', text: q }, m); // question first, then the answer
+          state.chat.push({ role: 'bot', text: LOSS.test(val.toLowerCase()) || DISMISSED.test(val.toLowerCase()) ? scriptedReply(val) : 'Thanks for telling me. Your draft is below, in your own words.' });
+          askIndex = null;
+        } else {
+          state.chat.push({ role: 'bot', text: scriptedReply(val) });
+        }
+        saveState(); renderChat(); renderDraft(); renderAsk();
+      }
+
+      function renderDraft() {
+        const box = $('draft-box'), d = state.pending;
+        if (locked || !d) { box.innerHTML = ''; return; }
+        box.innerHTML = `<div class="draft"><strong style="font-size:0.88rem;">Want to save this entry to your archive?</strong>
+          ${d.q ? `<div class="tiny" style="margin-top:6px;">${escapeHtml(d.q)}</div>` : ''}
+          ${editingDraft ? `<textarea id="draft-edit" class="input" rows="4" aria-label="Edit your entry" style="margin:6px 0 10px;">${escapeHtml(d.text)}</textarea>`
+            : `<p class="entry-text">${escapeHtml(d.text)}</p>`}
+          <div class="row" style="gap:6px;">
+            <button class="btn small primary" data-draft="save">Save</button>
+            <button class="btn small" data-draft="edit">${editingDraft ? 'Done Editing' : 'Edit'}</button>
+            <button class="btn small subtle" data-draft="hold">Hold for Review</button>
+            <button class="btn small subtle" data-draft="delete">Delete</button></div>
+          <div class="tiny" style="margin-top:8px;">Keep typing below to add more. Delete also removes it from the chat.</div></div>`;
+      }
+      function readDraftEdit() {
+        const el = $('draft-edit');
+        if (el && state.pending) state.pending.text = el.value.trim();
+      }
+      $('draft-box').addEventListener('input', () => { readDraftEdit(); noteActivity(); });
+      $('draft-box').addEventListener('click', e => {
+        const t = e.target.closest('[data-draft]');
+        if (!t || !state.pending) return;
+        const act = t.dataset.draft;
+        readDraftEdit();
+        const d = state.pending;
+        if (act === 'edit') {
+          editingDraft = !editingDraft;
+          saveState(); renderDraft();
+          if (editingDraft) $('draft-edit').focus();
+          return;
+        }
+        if (act !== 'delete' && !d.text) return toast('This entry is empty. Add something or tap Delete.');
+        if (act === 'save') state.days.push({ date: d.date, summary: d.text, q: d.q, group: d.group });
+        if (act === 'hold') state.hold.unshift({ id: 'h' + Date.now(), text: d.text, date: d.date, q: d.q, group: d.group });
+        if (act === 'delete') state.chat = state.chat.filter(m => !m.inDraft);
+        state.chat.forEach(m => { if (m.inDraft) { delete m.inDraft; m.used = true; } });
+        state.pending = null;
+        editingDraft = false;
+        if (!askHidden) nextQuestion();
+        saveState(); renderChat(); renderDraft(); renderAsk(); renderHold(); renderTimelineOverview(); renderArchive();
+        toast({ save: 'Saved to your archive.', hold: 'Waiting in Hold for Review.', delete: 'Deleted.' }[act]);
+      });
+
+      $('chat-to-entry-btn').addEventListener('click', () => {
+        if (state.pending) return toast('You already have a draft open.');
+        const mine = state.chat.filter(m => m.role === 'user' && m.at && !m.used && iso(new Date(m.at)) === todayKey());
+        if (!mine.length) return toast('Nothing new in the chat today.');
+        mine.forEach(m => { m.inDraft = true; });
+        state.pending = { q: '', group: '', text: mine.map(m => m.text).join('\n'), date: todayKey() };
+        saveState(); renderDraft(); renderAsk();
+      });
+      $('clear-chat-btn').addEventListener('click', () => {
+        if (!confirm('Clear the chat? Entries in your archive and Hold for Review stay.')) return;
+        state.chat = [];
+        saveState(); renderChat(); renderTimelineOverview();
+      });
+
+      // =====================================================================
+      // My Archive
+      // =====================================================================
+      let archiveGroup = 'all', editingEntry = null;
+      function renderArchive() {
+        const has = x => !x.group || !GROUPS[x.group];
+        const names = { all: 'All', ...GROUPS, other: 'Other' };
+        $('archive-filters').innerHTML = Object.keys(names).map(k =>
+          `<button class="btn small ${k === archiveGroup ? '' : 'subtle'}" data-group="${k}" aria-pressed="${k === archiveGroup}">${names[k]}</button>`).join('');
+        const find = $('archive-search').value.trim().toLowerCase();
+        const list = state.days.map((x, i) => ({ x, i }))
+          .filter(({ x }) => archiveGroup === 'all' || (archiveGroup === 'other' ? has(x) : x.group === archiveGroup))
+          .filter(({ x }) => !find || (x.summary + ' ' + (x.q || '')).toLowerCase().includes(find))
+          .sort((a, b) => a.x.date < b.x.date ? 1 : a.x.date > b.x.date ? -1 : b.i - a.i);
+        let month = '';
+        $('archive-list').innerHTML = list.map(({ x, i }) => {
+          const m = fmt(x.date, { month: 'long', year: 'numeric' }), head = m === month ? '' : `<h3 style="margin:14px 0 8px;">${m}</h3>`;
+          month = m;
+          return `${head}<div class="item-card">
+            <div class="item-top"><button class="btn small subtle" data-go="${x.date}">${longDay(x.date)}</button>${GROUPS[x.group] ? `<span class="pill slate">${GROUPS[x.group]}</span>` : ''}</div>
+            ${x.q ? `<div class="tiny">${escapeHtml(x.q)}</div>` : ''}
+            ${editingEntry === x ? `<textarea class="input" id="entry-edit" rows="4" aria-label="Edit entry">${escapeHtml(x.summary)}</textarea>` : `<div class="entry-text">${escapeHtml(x.summary)}</div>`}
+            <div class="row" style="gap:6px;"><button class="btn small subtle" data-edit="${i}">${editingEntry === x ? 'Save Changes' : 'Edit'}</button>
+            <button class="btn small subtle" data-remove="${i}">Delete</button></div></div>`;
+        }).join('') || `<div class="tiny">${state.days.length ? 'No entries match.' : 'Nothing saved yet. No rush.'}</div>`;
+      }
+      $('archive-search').addEventListener('input', () => { editingEntry = null; renderArchive(); });
+      $('archive-filters').addEventListener('click', e => {
+        const t = e.target.closest('[data-group]');
+        if (t) { archiveGroup = t.dataset.group; editingEntry = null; renderArchive(); }
+      });
+      $('archive-list').addEventListener('click', e => {
+        const t = e.target.closest('button');
+        if (!t) return;
+        if (t.dataset.go) {
+          cursor = t.dataset.go;
+          document.querySelector('.nav-btn[data-view="timeline"]').click();
+          return showTier('day');
+        }
+        const x = state.days[+(t.dataset.edit || t.dataset.remove)];
+        if (t.dataset.edit && editingEntry !== x) { editingEntry = x; renderArchive(); return $('entry-edit').focus(); }
+        if (t.dataset.edit) {
+          const val = $('entry-edit').value.trim();
+          if (!val) return toast('An entry needs some words. Use Delete to remove it.');
+          x.summary = val;
+          toast('Entry updated.');
+        } else {
+          if (!confirm('Delete this entry? This cannot be undone.')) return;
+          state.days.splice(state.days.indexOf(x), 1);
+        }
+        editingEntry = null;
+        saveState(); renderArchive(); renderTimelineOverview();
+      });
 
       document.getElementById('chat-send-btn').addEventListener('click', () => {
         const input = document.getElementById('chat-input');
         const val = input.value.trim();
         if (!val) return;
-        state.chat.push({ role: 'user', text: val, at: Date.now() });
-        noteActivity();
-        state.chat.push({ role: 'bot', text: scriptedReply(val) });
         input.value = '';
-        saveState(); renderChat();
+        sendMessage(val);
       });
       document.getElementById('chat-input').addEventListener('keydown', e => {
         if (e.key === 'Enter') document.getElementById('chat-send-btn').click();
@@ -2348,22 +2580,22 @@
             <div class="item-top">
               <span class="tiny">${shortDay(h.date)} · Parked in Hold</span>
               <div class="row">
-                <button class="btn small primary" onclick="window._verifyHold('${h.id}')">Verify</button>
+                <button class="btn small primary" onclick="window._verifyHold('${h.id}')">Save to Archive</button>
                 <button class="btn small subtle" onclick="window._deleteHold('${h.id}')">Delete</button>
               </div>
             </div>
-            <p style="font-size:0.86rem;">${escapeHtml(h.text)}</p>
+            ${h.q ? `<div class="tiny">${escapeHtml(h.q)}</div>` : ''}<p class="entry-text">${escapeHtml(h.text)}</p>
           </div>
         `).join('');
       }
       window._verifyHold = id => {
         const h = state.hold.find(x => x.id === id);
         if (h) {
-          state.days.push({ date: h.date, summary: h.text });
+          state.days.push({ date: h.date, summary: h.text, q: h.q || '', group: h.group || '' });
           state.hold = state.hold.filter(x => x.id !== id);
         }
-        saveState(); renderHold(); renderTimelineOverview();
-        toast('Verified and moved to your Day view.');
+        saveState(); renderHold(); renderTimelineOverview(); renderArchive();
+        toast('Saved to your archive.');
       };
       window._deleteHold = id => {
         state.hold = state.hold.filter(x => x.id !== id);
@@ -2582,6 +2814,9 @@
         $('pass-form').style.display = state.isDemo ? 'none' : '';
         renderRoster();
         renderChat();
+        renderAsk();
+        renderDraft();
+        renderArchive();
         renderSession();
         renderResetTools();
         renderTimelineOverview();
