@@ -9,6 +9,7 @@
 - **Your circle starts with zero access.** Nobody in it can see, edit, dispute, or close a Friction Point, no matter who they are to you.
 - **Your journal is encrypted on your device.** It opens with a passphrase only you know. We can't open it or reset it.
 - **You can erase it.** One button clears this browser's copy.
+- **If a saved journal ever can't be read, a raw copy is kept.** It may sit in this browser's storage until you delete it in Settings or wipe everything.
 
 ## What we can't promise
 

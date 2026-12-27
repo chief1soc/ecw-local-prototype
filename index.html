@@ -653,7 +653,33 @@
     }
     /* v1.1: 44px minimum tap targets for the controls people reach for in a hurry */
     @media (max-width: 600px) {
-      .topbar-actions .btn, #crisis-btn-lock, #lock-alt, .modal-head .btn { min-height: 44px; min-width: 44px; }
+      .topbar-actions .btn, #crisis-btn-lock, #lock-alt, .modal-head .btn, .print-bulletin-btn, #unreadable-actions .btn { min-height: 44px; min-width: 44px; }
+    }
+
+    /* v1.2: print. Plain black on white, no app chrome, cards never split across pages. */
+    .print-only { display: none; }
+    @media print {
+      @page { margin: 14mm; }
+      html, body { background: #fff !important; }
+      body { font-size: 11pt; }
+      #app, #app * { color: #111 !important; text-shadow: none !important; box-shadow: none !important; }
+      #app .tiny, #app .muted { color: #333 !important; }
+      .topbar, .demo-banner, .sidebar, .toast, .modal-backdrop, #lock-screen,
+      .section-head .btn, #badges-grid button, #bulletins-list .row, .print-bulletin-btn { display: none !important; }
+      #app { filter: none !important; }
+      .layout { display: block !important; }
+      .main { padding: 0 !important; }
+      .print-only { display: block; font-size: 10pt; margin-bottom: 8pt; }
+      .card, .item-card, #bulletins-list pre { background: #fff !important; border: 1px solid #888 !important; }
+      .pill { background: #fff !important; border: 1px solid #555 !important; }
+      .item-card { break-inside: avoid; page-break-inside: avoid; }
+      h1, h2, h3 { break-after: avoid; page-break-after: avoid; }
+      #bulletins-card { break-before: page; page-break-before: always; }
+      /* "Print this Bulletin": only the chosen snapshot */
+      body.print-one #view-bulletin .section-head, body.print-one #badges-card,
+      body.print-one #bulletins-card > .item-top, body.print-one #bulletins-card > p,
+      body.print-one #bulletins-list .item-card:not(.print-this) { display: none !important; }
+      body.print-one #bulletins-card { border: 0 !important; padding: 0 !important; break-before: auto; page-break-before: auto; }
     }
   </style>
 </head>
@@ -702,7 +728,7 @@
 
       <form id="lock-form" class="pin-box" autocomplete="off">
         <label for="pin-input" id="lock-label" class="tiny"></label>
-        <div class="pin-row">
+        <div id="pin-row" class="pin-row">
           <input id="pin-input" class="pin-input" type="password" autocomplete="off" />
           <button id="unlock-btn" type="submit" class="btn primary">Unlock</button>
         </div>
@@ -712,6 +738,10 @@
         <div id="lock-hint" class="pin-hint"></div>
         <div id="pin-error" class="pin-error" role="alert"></div>
         <button id="lock-alt" type="button" class="btn small subtle"></button>
+        <div id="unreadable-actions" class="row" style="display:none;margin-top:8px;">
+          <button id="unreadable-download-btn" type="button" class="btn small">Download the copy</button>
+          <button id="unreadable-new-btn" type="button" class="btn small primary">Start a new journal</button>
+        </div>
       </form>
 
       <div class="crisis-bar">
@@ -1016,6 +1046,7 @@
 
         <!-- ==================== VIEW 4: BADGES & THERAPIST BULLETIN ==================== -->
         <section id="view-bulletin" class="view">
+          <div class="print-only"><strong>ECW Therapist Bulletin</strong> · printed <span id="print-date"></span> · only what you approved</div>
           <div class="section-head">
             <div>
               <h1>Profile Badges &amp; Therapist Bulletin</h1>
@@ -1024,13 +1055,13 @@
             <button id="create-bulletin-btn" class="btn primary">Generate New Bulletin Snapshot</button>
           </div>
 
-          <div class="card">
+          <div id="badges-card" class="card">
             <h2>Badge Row (Individual Public / Private Toggles)</h2>
             <p class="tiny" style="margin-bottom:12px;">Active in Therapy tiers: 1m / 6m / 1y. Toggling only changes what goes into your approved Bulletin preview.</p>
             <div id="badges-grid" class="grid-3"></div>
           </div>
 
-          <div class="card">
+          <div id="bulletins-card" class="card">
             <div class="item-top" style="margin-bottom:8px;">
               <h2>Immutable Therapist Bulletins</h2>
               <span class="pill slate">Already-sent copies don't auto-update</span>
@@ -1092,9 +1123,18 @@
               <p class="tiny" style="margin-top:4px;margin-bottom:12px;">
                 Quick Exit locks the app and clears the screen, then replaces this page with <code>https://weather.com</code>. Because it replaces the page instead of adding a new one, this app is removed from your Back history: pressing Back goes to whatever page you were on before it, not to the lock screen. If you opened this file directly, Back may have nowhere to go. Honest note: web pages cannot erase your browser history.
               </p>
+              <div id="unreadable-card" style="display:none;">
+                <h3>Unreadable Journal Copy</h3>
+                <p class="tiny" style="margin-top:4px;margin-bottom:10px;">A saved journal couldn't be read, so a raw copy was kept in this browser. It may contain old entries. Download it if you want to keep it, then delete it.</p>
+                <div class="row" style="margin-bottom:12px;">
+                  <button id="unreadable-settings-download" class="btn small">Download the copy</button>
+                  <button id="unreadable-settings-delete" class="btn small subtle">Delete the copy</button>
+                </div>
+                <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+              </div>
               <h3>Wipe All Local Data</h3>
               <p class="tiny" style="margin-top:4px;margin-bottom:10px;">
-                Deletes every entry, badge, Bulletin, and setting stored in this browser immediately.
+                Deletes every entry, badge, Bulletin, setting, and any unreadable-journal copy stored in this browser immediately.
               </p>
               <button id="wipe-all-btn" class="btn subtle">One-Tap Wipe All Data</button>
             </div>
@@ -1424,12 +1464,34 @@
       const toB64 = u8 => { let t = ''; for (let i = 0; i < u8.length; i += 8192) t += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(t); };
       const fromB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 
+      // If the saved journal can't be read, keep a raw copy and never write over it on our own.
+      const UNREADABLE_SLOTS = [STORAGE_KEY + '_unreadable', STORAGE_KEY + '_unreadable_2', STORAGE_KEY + '_unreadable_3'];
+      let unreadableKept = true;
+      function keepUnreadable(raw) {
+        try {
+          if (UNREADABLE_SLOTS.some(k => localStorage.getItem(k) === raw)) return true; // already kept
+          const free = UNREADABLE_SLOTS.find(k => localStorage.getItem(k) === null);
+          if (!free) return false;
+          localStorage.setItem(free, raw);
+          return true;
+        } catch (e) { return false; }
+      }
+      const keptCopies = () => { try { return UNREADABLE_SLOTS.filter(k => localStorage.getItem(k) !== null); } catch (e) { return []; } };
       function readStored() {
-        try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { return null; }
+        let raw;
+        try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
+        if (raw === null) return null; // no journal yet
+        let x;
+        try { x = JSON.parse(raw); } catch (e) { x = undefined; }
+        const plain = !!x && typeof x === 'object' && !Array.isArray(x);
+        const brokenVault = plain && x.vault && !(typeof x.salt === 'string' && typeof x.iv === 'string' && typeof x.data === 'string' && Number.isInteger(x.rounds));
+        if (!plain || brokenVault) { unreadableKept = keepUnreadable(raw); return { unreadable: true }; }
+        return x;
       }
       function mode() {
         if (wantSetup) return 'setup';
         const x = readStored();
+        if (x && x.unreadable) return 'unreadable';
         if (!x || x.isDemo) return 'demo';
         if (x.vault) return 'vault';
         return x.fresh ? 'setup' : 'old';
@@ -1497,8 +1559,18 @@
       const $ = id => document.getElementById(id);
 
       function renderLock() {
-        const m = mode(), setup = m === 'setup', demo = m === 'demo', words = setup || m === 'vault';
+        const m = mode(), setup = m === 'setup', demo = m === 'demo', words = setup || m === 'vault', unr = m === 'unreadable';
         const input = $('pin-input');
+        $('pin-row').style.display = unr ? 'none' : '';
+        $('unreadable-actions').style.display = unr ? '' : 'none';
+        if (unr) {
+          $('lock-label').textContent = "Your saved journal couldn't be read.";
+          $('lock-hint').textContent = (unreadableKept ? 'A copy was kept. ' : "A copy couldn't be kept because browser storage is full. ")
+            + 'Nothing has been erased or overwritten. You can download the copy, or start a new journal. If you have a backup file, start a new journal and restore it in Settings.';
+          $('confirm-row').style.display = 'none'; $('lock-alt').style.display = 'none';
+          $('pin-error').textContent = unreadableKept ? "Your saved journal couldn't be read. A copy was kept." : "Your saved journal couldn't be read, and a copy couldn't be kept.";
+          return;
+        }
         input.value = ''; $('pin-confirm').value = '';
         $('pin-error').textContent = '';
         input.classList.toggle('words', words);
@@ -1514,7 +1586,8 @@
           : m === 'vault' ? 'Your journal is encrypted on this device.'
           : demo ? 'Demo PIN: 1234. The demo uses made-up data and is not encrypted.'
           : 'Next you will choose a passphrase so your journal can be encrypted.';
-        $('lock-alt').textContent = setup ? 'Go to the demo instead' : 'Forgot it? Erase and start over';
+        const back = setup && (readStored() || {}).unreadable;
+        $('lock-alt').textContent = back ? 'Back' : setup ? 'Go to the demo instead' : 'Forgot it? Erase and start over';
         $('lock-alt').style.display = demo || (setup && setupState) ? 'none' : '';
       }
 
@@ -1570,6 +1643,7 @@
         if (busy) return;
         const m = mode(), entered = $('pin-input').value, stored = readStored();
         const fail = t => { $('pin-error').textContent = t; };
+        if (m === 'unreadable') return fail("Your saved journal couldn't be read. Download the copy or start a new journal.");
         if (m === 'demo') {
           if (entered.trim() !== DEMO_PIN) return fail("PIN didn't match. The demo PIN is 1234.");
           return openApp(stored ? migrate(stored) : getDefaultDemoState());
@@ -1599,7 +1673,7 @@
             vaultKey = key; vaultSalt = salt;
             setupState = null; wantSetup = false;
             openApp(data);
-            toast('Your journal is ready and encrypted.');
+            toast(keptCopies().length ? 'Your journal is ready and encrypted. The unreadable copy is kept in Settings.' : 'Your journal is ready and encrypted.');
           } else {
             const v = await openVault(stored, entered);
             vaultKey = v.key; vaultSalt = v.salt;
@@ -1633,7 +1707,19 @@
           .finally(() => window.location.replace('https://weather.com'));
       });
 
+      function downloadText(name, text) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+        a.download = name; a.click();
+      }
+      $('unreadable-download-btn').addEventListener('click', () => {
+        const k = keptCopies()[0]; if (k) downloadText('ecw-unreadable-journal-copy.txt', localStorage.getItem(k));
+      });
+      $('unreadable-new-btn').addEventListener('click', () => {
+        wantSetup = true; setupState = null; renderLock(); $('pin-input').focus();
+      });
       function eraseAll() {
+        UNREADABLE_SLOTS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); // wipe means wipe
         writeGen++; // cancels any save still in progress
         nextWrite = null;
         locked = true;
@@ -2720,10 +2806,11 @@
           return;
         }
         el.innerHTML = state.bulletins.map(bul => `
-          <div class="item-card">
+          <div class="item-card" data-bulletin="${escapeHtml(bul.id)}">
             <div class="item-top">
               <strong>Snapshot · ${escapeHtml(bul.date)}</strong>
-              <span class="pill blue">Immutable</span>
+              <span class="row" style="gap:8px;"><span class="pill blue">Immutable</span>
+              <button class="btn small subtle print-bulletin-btn" onclick="window._printBulletin('${bul.id}')">Print this Bulletin</button></span>
             </div>
             <div class="tiny" style="font-style:italic;">"${escapeHtml(bul.opening)}"</div>
             <pre style="white-space:pre-wrap;font-family:inherit;font-size:0.83rem;color:var(--text-primary);background:var(--bg-surface);padding:10px;border-radius:8px;border:1px solid var(--border);">${escapeHtml(bul.body)}</pre>
@@ -2739,6 +2826,22 @@
           </div>
         `).join('');
       }
+      const setPrintDate = () => { $('print-date').textContent = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
+      window.addEventListener('beforeprint', setPrintDate);
+      // Prints one snapshot. The class only has an effect inside @media print, and is removed afterwards.
+      window._printBulletin = id => {
+        const card = [...document.querySelectorAll('#bulletins-list .item-card')].find(c => c.dataset.bulletin === id);
+        if (!card) return;
+        const mq = window.matchMedia('print');
+        const done = () => {
+          document.body.classList.remove('print-one'); card.classList.remove('print-this');
+          window.removeEventListener('afterprint', done); mq.removeEventListener('change', onMq);
+        };
+        const onMq = e => { if (!e.matches) done(); };
+        card.classList.add('print-this'); document.body.classList.add('print-one'); setPrintDate();
+        window.addEventListener('afterprint', done); mq.addEventListener('change', onMq);
+        window.print();
+      };
       window._addPostNote = id => {
         const bul = state.bulletins.find(x => x.id === id);
         const inp = document.getElementById('note-input-' + id);
@@ -2880,6 +2983,13 @@
         toast('Passphrase changed.');
       });
 
+      function renderUnreadable() { $('unreadable-card').style.display = keptCopies().length ? '' : 'none'; }
+      $('unreadable-settings-download').addEventListener('click', () => $('unreadable-download-btn').click());
+      $('unreadable-settings-delete').addEventListener('click', () => {
+        if (!confirm('Delete the unreadable journal copy? This cannot be undone.')) return;
+        UNREADABLE_SLOTS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+        renderUnreadable(); toast('Unreadable copy deleted.');
+      });
       document.getElementById('wipe-all-btn').addEventListener('click', () => {
         if (confirm('Wipe all local ECW data from this browser? This cannot be undone.')) {
           eraseAll();
@@ -2913,6 +3023,7 @@
         renderHold();
         renderBadges();
         renderBulletins();
+        renderUnreadable();
       }
 
       renderAll();
