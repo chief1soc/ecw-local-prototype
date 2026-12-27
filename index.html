@@ -651,6 +651,10 @@
       .grid-2, .grid-3, .covenant-grid { grid-template-columns: 1fr; }
       .main { padding: 16px 14px 50px; }
     }
+    /* v1.1: 44px minimum tap targets for the controls people reach for in a hurry */
+    @media (max-width: 600px) {
+      .topbar-actions .btn, #crisis-btn-lock, #lock-alt, .modal-head .btn { min-height: 44px; min-width: 44px; }
+    }
   </style>
 </head>
 <body>
@@ -931,7 +935,7 @@
               <h2>Anti-Boxing-Match Boundary Wording</h2>
               <span class="pill blue">Stealth-Safe</span>
             </div>
-            <p class="tiny" style="margin-bottom:8px;">Choose what shows if someone pushes on a closed topic:</p>
+            <p class="tiny" style="margin-bottom:8px;">Choose what shows if someone pushes on a closed topic. It replaces any protected Friction Point in previews and in new Bulletins. Bulletins you already made keep their original wording.</p>
             <select id="boundary-wording">
               <option value="neutral">"This topic isn't available" (neutral stealth — doesn't tip off controlling people)</option>
               <option value="warm">"Asked to leave this alone for now. It's not about you, try again later."</option>
@@ -949,6 +953,7 @@
                 <input id="new-friction-input" class="input" style="flex:1;" placeholder="e.g., Freezing up in crowds..." />
                 <button id="add-friction-btn" class="btn small primary">Add</button>
               </div>
+              <label class="tiny" style="display:flex;gap:6px;align-items:center;margin:-6px 0 12px;"><input id="new-friction-protect" type="checkbox" /> Protect this one: previews and Bulletins show the boundary wording instead</label>
               <div id="friction-list"></div>
             </div>
 
@@ -1085,7 +1090,7 @@
               <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
               <h3>Quick Exit Note</h3>
               <p class="tiny" style="margin-top:4px;margin-bottom:12px;">
-                Quick Exit immediately locks the app and opens <code>https://weather.com</code> so pressing Back shows only the lock screen. Honest note: web pages cannot erase your browser history.
+                Quick Exit locks the app and clears the screen, then replaces this page with <code>https://weather.com</code>. Because it replaces the page instead of adding a new one, this app is removed from your Back history: pressing Back goes to whatever page you were on before it, not to the lock screen. If you opened this file directly, Back may have nowhere to go. Honest note: web pages cannot erase your browser history.
               </p>
               <h3>Wipe All Local Data</h3>
               <p class="tiny" style="margin-top:4px;margin-bottom:10px;">
@@ -1103,9 +1108,9 @@
        MODAL: GAP BACKFILL & EVENT MARKERS
        ===================================================================== -->
   <div id="gap-modal" class="modal-backdrop">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="gap-modal-title">
       <div class="modal-head">
-        <h2>Gap Backfill &amp; Event Markers</h2>
+        <h2 id="gap-modal-title">Gap Backfill &amp; Event Markers</h2>
         <button class="btn small subtle" data-close="gap-modal">Close</button>
       </div>
       <p id="gap-modal-range" class="muted" style="margin-bottom:12px;"></p>
@@ -1131,6 +1136,7 @@
 
         <div class="row" style="justify-content:space-between;margin-top:8px;">
           <button id="gap-bulletin-btn" class="btn small">Create Gap Summary Bulletin</button>
+          <button id="gap-delete-btn" class="btn small subtle" style="display:none;">Delete Chapter</button>
           <button id="gap-save-btn" class="btn primary">Save Backfilled Chapter</button>
         </div>
       </div>
@@ -1141,9 +1147,9 @@
        MODAL: MANAGE / SWAP CIRCLE ROSTER
        ===================================================================== -->
   <div id="roster-modal" class="modal-backdrop">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="roster-modal-title">
       <div class="modal-head">
-        <h2>Manage Circle Roster</h2>
+        <h2 id="roster-modal-title">Manage Circle Roster</h2>
         <button class="btn small subtle" data-close="roster-modal">Close</button>
       </div>
       <p class="tiny" style="margin-bottom:12px;">
@@ -1185,9 +1191,9 @@
        MODAL: 988 CRISIS INFO
        ===================================================================== -->
   <div id="crisis-modal" class="modal-backdrop">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="crisis-modal-title">
       <div class="modal-head">
-        <h2>Crisis Support (User-Initiated)</h2>
+        <h2 id="crisis-modal-title">Crisis Support (User-Initiated)</h2>
         <button class="btn small subtle" data-close="crisis-modal">Close</button>
       </div>
       <p class="muted" style="margin-bottom:14px;">
@@ -1216,6 +1222,7 @@
       const DEMO_PIN = '1234';
       const MIN_PASS = 10;
       const KDF_ROUNDS = 600000;
+      const MAX_KDF_ROUNDS = 1000000; // refuse bigger values read from a file or from storage
 
       // ---- Dates: everything is stored as local YYYY-MM-DD ----
       const pad2 = n => String(n).padStart(2, '0');
@@ -1393,6 +1400,13 @@
       let currentTier = 'hour';
       let cursor = todayKey(); // the day the overview is centered on
       let activeGap = null;
+      // Boundary wording: what shows in place of a protected Friction Point in previews and Bulletins.
+      const BOUNDARY_TEXT = {
+        neutral: "This topic isn't available",
+        warm: "Asked to leave this alone for now. It's not about you, try again later."
+      };
+      const boundaryText = () => BOUNDARY_TEXT[state.boundaryMode] || BOUNDARY_TEXT.neutral;
+      const shownFriction = new Set(); // protected items the person chose to reveal; cleared on lock
 
       // =====================================================================
       // Storage. The demo is saved as plain text. A real journal is only ever saved encrypted
@@ -1428,6 +1442,7 @@
       }
       // Throws if the passphrase is wrong or the data was changed.
       async function openVault(x, pass) {
+        if (!Number.isInteger(x.rounds) || x.rounds < 1 || x.rounds > MAX_KDF_ROUNDS) throw new Error('bad rounds');
         const salt = fromB64(x.salt), key = await deriveKey(pass, salt, x.rounds);
         const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(x.iv) }, key, fromB64(x.data));
         return { key, salt, data: JSON.parse(new TextDecoder().decode(plain)) };
@@ -1505,7 +1520,7 @@
 
       function clearScreen() {
         state = getEmptyState();
-        activeGap = null;
+        activeGap = null; shownFriction.clear();
         editingEntry = null; editingDraft = false; askIndex = null;
         document.querySelectorAll('#app input, #app textarea, .modal-backdrop input, .modal-backdrop textarea').forEach(el => {
           if (el.type !== 'checkbox') el.value = '';
@@ -1639,8 +1654,44 @@
         document.getElementById(id).addEventListener('click', () => openModal('crisis-modal'));
       });
 
-      function openModal(id) { document.getElementById(id).classList.add('open'); }
-      function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+      let modalOpener = null;
+      function openModal(id) {
+        modalOpener = document.activeElement;
+        const m = document.getElementById(id);
+        m.classList.add('open');
+        const first = m.querySelector('button, input, select, textarea');
+        if (first) first.focus();
+      }
+      function closeModal(id) {
+        document.getElementById(id).classList.remove('open');
+        if (modalOpener && modalOpener.isConnected && !appEl.inert) modalOpener.focus();
+        modalOpener = null;
+      }
+      // Escape closes the open dialog; Tab stays inside it.
+      document.addEventListener('keydown', e => {
+        const open = [...document.querySelectorAll('.modal-backdrop.open')].pop();
+        if (!open) return;
+        if (e.key === 'Escape') { e.preventDefault(); closeModal(open.id); return; }
+        if (e.key === 'Tab') {
+          const f = [...open.querySelectorAll('button, input, select, textarea, a[href]')].filter(x => !x.disabled && x.offsetParent !== null);
+          if (!f.length) return;
+          const a = document.activeElement;
+          if (!open.contains(a)) { e.preventDefault(); f[0].focus(); }
+          else if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+          else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+        }
+      });
+      // Enter submits single-line inputs.
+      [['new-friction-input', 'add-friction-btn'], ['hold-new-input', 'hold-add-btn'], ['gap-marker-input', 'gap-add-marker-btn'],
+       ['add-trusted-input', 'add-trusted-btn'], ['add-buddy-input', 'add-buddy-btn'], ['therapist-name-input', 'save-therapist-btn']
+      ].forEach(([inp, btn]) => document.getElementById(inp).addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); document.getElementById(btn).click(); }
+      }));
+      document.getElementById('bulletins-list').addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.isComposing && e.target.id && e.target.id.startsWith('note-input-')) {
+          e.preventDefault(); e.target.closest('.row').querySelector('button').click();
+        }
+      });
       document.querySelectorAll('[data-close]').forEach(btn => {
         btn.addEventListener('click', () => closeModal(btn.dataset.close));
       });
@@ -1819,7 +1870,7 @@
       // One pass over everything saved, grouped by date.
       function buildIndex() {
         const ix = {};
-        const at = k => ix[k] || (ix[k] = { notes: [], sleep: [], sessions: [], messages: 0, gap: null, pins: [] });
+        const at = k => ix[k] || (ix[k] = { notes: [], sleep: [], sessions: [], messages: 0, gap: null, pins: [], pinGaps: [] });
         state.days.forEach(d => at(d.date).notes.push(d));
         state.sleepLogs.forEach(x => at(x.date).sleep.push(x.tag));
         state.sessions.forEach(x => at(x.date).sessions.push(x));
@@ -1828,7 +1879,8 @@
           for (let k = g.start; k <= g.end; k = addDays(k, 1)) at(k).gap = g;
           g.markers.forEach(m => {
             const k = parseDay(m, g.start);
-            at(k && k <= todayKey() ? k : g.start).pins.push(m);
+            const day = at(k && k <= todayKey() ? k : g.start);
+          day.pins.push(m); day.pinGaps.push(g);
           });
         });
         const keys = Object.keys(ix).sort();
@@ -1928,7 +1980,8 @@
       function dayHtml(k, data) {
         const d = data.ix[k], st = dayStatus(k, data), items = [];
         if (d) {
-          d.pins.forEach(p => items.push(`<div class="item-card">📍 ${escapeHtml(p)}</div>`));
+          d.pins.forEach((p, i) => items.push(`<div class="item-card"><div class="item-top"><span>📍 ${escapeHtml(p)}</span>
+            <button class="btn small subtle" data-gap-id="${escapeHtml(d.pinGaps[i].id)}">Open / Edit</button></div></div>`));
           d.sessions.forEach(x => items.push(`<div class="item-card"><strong>Session · ${minutes(x.length)}</strong>
             <div class="hour-bar" style="margin:0;" role="img" aria-label="${sessionText(x.spans, x.length)}">${barHtml(x.spans, x.length)}</div>
             <span class="tiny">${sessionText(x.spans, x.length)}</span></div>`));
@@ -1938,7 +1991,7 @@
           d.sleep.forEach(x => items.push(`<div class="item-card">Night: ${escapeHtml(x)}</div>`));
           if (d.gap && d.gap.type === 'backfilled') items.push(`<div class="item-card"><strong>Filled in later · ${gapLabel(d.gap)}</strong>
             ${d.gap.tag && d.gap.tag !== 'Skip' ? `<span class="tiny">${escapeHtml(d.gap.tag)}</span>` : ''}${d.gap.note ? `<span>${escapeHtml(d.gap.note)}</span>` : ''}
-            <div><button class="btn small subtle" data-stretch="${k}">Open or edit</button></div></div>`);
+            <div><button class="btn small subtle" data-stretch="${k}">Open / Edit</button></div></div>`);
         }
         if (!items.length) items.push(`<div class="item-card"><span>${k === todayKey() ? 'Nothing yet today. No rush.' : "No entries this day, and that's okay."}</span>
           ${st === 'quiet' ? `<div><button class="btn small subtle" data-stretch="${k}">Fill in this stretch</button></div>` : ''}</div>`);
@@ -1952,6 +2005,7 @@
         if (t.dataset.day) { cursor = t.dataset.day; showTier('day'); }
         else if (t.dataset.month) { cursor = t.dataset.month; showTier('month'); }
         else if (t.dataset.stretch) openStretch(t.dataset.stretch);
+        else if (t.dataset.gapId) { const g = state.gaps.find(x => x.id === t.dataset.gapId); if (g) openGap(g); }
         else if (t.dataset.delNote) {
           if (!confirm('Delete this entry? This cannot be undone.')) return;
           state.days.splice(+t.dataset.delNote, 1);
@@ -2002,7 +2056,11 @@
           while (open(addDays(end, 1))) end = addDays(end, 1);
           g = { id: 'g' + Date.now(), start, end, type: 'gap', tag: 'Skip', note: '', markers: [] };
         }
+        openGap(g);
+      }
+      function openGap(g) {
         activeGap = g;
+        $('gap-delete-btn').style.display = state.gaps.includes(g) ? '' : 'none'; // only saved chapters can be deleted
         document.getElementById('gap-modal-range').textContent = gapLabel(g);
         document.getElementById('gap-tag').value = g.tag || 'Skip';
         document.getElementById('gap-note').value = g.note || '';
@@ -2058,6 +2116,18 @@
         renderTimelineOverview();
         closeModal('gap-modal');
         toast('Saved as Backfilled Chapter.');
+      });
+
+      $('gap-delete-btn').addEventListener('click', () => {
+        const g = activeGap;
+        if (!g || !state.gaps.includes(g)) return;
+        if (!confirm('Delete this chapter' + (g.markers.length ? ' and its Event Markers' : '') + '? This cannot be undone. Bulletins you already created are not changed.')) return;
+        state.gaps = state.gaps.filter(x => x !== g);
+        activeGap = null;
+        saveState();
+        renderTimelineOverview();
+        closeModal('gap-modal');
+        toast('Chapter deleted.');
       });
 
       document.getElementById('gap-bulletin-btn').addEventListener('click', () => {
@@ -2457,7 +2527,7 @@
       // =====================================================================
       document.getElementById('boundary-wording').addEventListener('change', e => {
         state.boundaryMode = e.target.value;
-        saveState();
+        saveState(); renderFriction();
         toast('Boundary wording updated.');
       });
 
@@ -2470,10 +2540,12 @@
         el.innerHTML = state.friction.map(f => `
           <div class="item-card">
             <div class="item-top">
-              <strong style="font-size:0.88rem;">${escapeHtml(f.title)}</strong>
+              <strong style="font-size:0.88rem;">${escapeHtml(f.restricted && !shownFriction.has(f.id) ? boundaryText() : f.title)}</strong>
               <span class="pill ${f.status === 'Cleared' ? 'sage' : 'slate'}">${escapeHtml(f.status)}</span>
             </div>
             <div class="row">
+              ${f.restricted ? `<button class="btn small subtle" onclick="window._showFriction('${f.id}')">${shownFriction.has(f.id) ? 'Hide' : 'Show'}</button>` : ''}
+              <button class="btn small subtle" onclick="window._protectFriction('${f.id}')">${f.restricted ? 'Unprotect' : 'Protect'}</button>
               ${f.status !== 'Active' ? `<button class="btn small subtle" onclick="window._setFriction('${f.id}','Active')">${f.status === 'Cleared' ? 'Reopen' : 'Active'}</button>` : ''}
               ${f.status !== 'Manageable' ? `<button class="btn small subtle" onclick="window._setFriction('${f.id}','Manageable')">Manageable</button>` : ''}
               ${f.status !== 'Cleared' ? `<button class="btn small subtle" onclick="window._setFriction('${f.id}','Cleared')">Cleared</button>` : ''}
@@ -2481,6 +2553,15 @@
           </div>
         `).join('');
       }
+      window._showFriction = id => {
+        if (shownFriction.has(id)) shownFriction.delete(id); else shownFriction.add(id);
+        renderFriction();
+      };
+      window._protectFriction = id => {
+        const f = state.friction.find(x => x.id === id);
+        if (f) { f.restricted = !f.restricted; shownFriction.delete(id); }
+        saveState(); renderFriction();
+      };
       window._setFriction = (id, status) => {
         const f = state.friction.find(x => x.id === id);
         if (f) f.status = status;
@@ -2489,8 +2570,9 @@
       document.getElementById('add-friction-btn').addEventListener('click', () => {
         const val = document.getElementById('new-friction-input').value.trim();
         if (!val) return;
-        state.friction.unshift({ id: 'f' + Date.now(), title: val, status: 'Active', note: '' });
+        state.friction.unshift({ id: 'f' + Date.now(), title: val, status: 'Active', note: '', restricted: $('new-friction-protect').checked });
         document.getElementById('new-friction-input').value = '';
+        $('new-friction-protect').checked = false;
         saveState(); renderFriction();
       });
 
@@ -2674,10 +2756,12 @@
         const pubBadges = state.badges.filter(b => b.isPublic).map(b => b.name).join(', ') || 'None shared (all Private)';
         const prevNotes = state.bulletins.flatMap(b => b.notes.map(n => `${n.date}: ${n.text}`));
         const markers = state.gaps.flatMap(g => g.markers);
+        const friction = state.friction.map(f => `${f.restricted ? boundaryText() : f.title} (${f.status})`);
         const body = [
           `Approved Badges: ${pubBadges}`,
           `Substance Status: ${state.substance.type} — ${state.substance.loggedDays} day(s) (${state.substance.paused ? 'Paused. Ready when you are.' : 'Tracking'})`,
           `Event Markers: ${markers.join('; ') || 'None'}`,
+          `Friction Points: ${friction.join('; ') || 'None'}`,
           prevNotes.length ? `Carried-Forward Post-Session Notes:\n- ${prevNotes.join('\n- ')}` : 'Post-Session Notes: None'
         ].join('\n');
 
@@ -2750,7 +2834,9 @@
           const salt = new Uint8Array(raw.salt);
           const iv = new Uint8Array(raw.iv);
           const cipher = new Uint8Array(raw.data);
-          const key = await deriveKey(pw, salt, raw.rounds || 100000); // older backups used 100,000
+          const rounds = raw.rounds === undefined ? 100000 : raw.rounds; // older backups used 100,000
+          if (!Number.isInteger(rounds) || rounds < 1 || rounds > MAX_KDF_ROUNDS) throw new Error('bad rounds');
+          const key = await deriveKey(pw, salt, rounds);
           const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
           const restored = migrate(JSON.parse(new TextDecoder().decode(decrypted)));
           document.getElementById('restore-password').value = '';
