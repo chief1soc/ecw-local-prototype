@@ -2,7 +2,7 @@
 
 A private, offline journal for people living with trauma, built by Ethos Creative Works. No accounts, no cloud, and nothing shared unless the user chooses to export or show it.
 
-> **Early prototype. Please use sample data only.** It has not been tested with real users or reviewed by a clinician. Entries are saved in the browser **without encryption**, and the PIN only hides the screen.
+> **Early prototype. Please use sample data only.** It has not been tested with real users, or reviewed by a clinician or an outside security expert.
 >
 > **If you need help now (US):** call or text **988**. Veterans can call 988 and press 1. In immediate danger, call 911. This app does not contact anyone for you.
 
@@ -12,7 +12,11 @@ A private, offline journal for people living with trauma, built by Ethos Creativ
 2. Open it in any modern browser. There is nothing to install.
 3. Enter the demo PIN: `1234`.
 
-It opens with made-up sample data, which you can clear with one click.
+The demo uses made-up data and is not encrypted. Click **Start My Own Journal** to choose a passphrase and see the encrypted version. There is no passphrase reset.
+
+## Privacy
+
+Your pain is not evidence. The chat bot can't report you, a therapist sees only what you approve, and we never receive your entries. Read the full [Privacy Promise](PRIVACY.md), including what it can't protect against.
 
 ## Ideas behind it
 
@@ -29,12 +33,14 @@ It opens with made-up sample data, which you can clear with one click.
 - Journal chat with simple scripted replies (no AI, and keyword matching will miss things)
 - Friction Points, outlets, and plain-language substance tracking
 - Therapist Bulletins with dated follow-up notes
+- Journals encrypted on the device with a passphrase (AES-256-GCM, with a PBKDF2-SHA-256 key at 600,000 rounds)
 - Password-encrypted backup files and restore
 - Lock screen, Quick Exit, full data wipe, and a 988 button that works while locked
 
 ## Still to do
 
-- [ ] Encrypt entries saved in the browser
+- [ ] Get an outside security review
+- [ ] Lock automatically after a while away
 - [ ] Make the remaining reset tools interactive (only the breathing dot works today)
 - [ ] Get review from a clinician and from people with lived experience
 
@@ -46,6 +52,7 @@ It opens with made-up sample data, which you can clear with one click.
 - The Unlock button ran off the side on phones
 - Day, Week, Month, and Year all showed the same thing
 - The session bar was a fixed picture
+- Entries were saved without encryption, with the PIN stored beside them
 
 ## How it was built
 

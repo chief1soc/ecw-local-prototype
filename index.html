@@ -194,6 +194,7 @@
     .crisis-bar span { color: var(--text-secondary); }
     .btn:disabled { opacity: 0.45; cursor: default; }
     .pin-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 8px; }
+    .pin-input.words { letter-spacing: normal; font-size: 1rem; text-align: left; }
     .pin-error { font-size: 0.78rem; color: #cbd5e1; margin-top: 6px; min-height: 18px; }
 
     /* =====================================================================
@@ -670,7 +671,7 @@
         </div>
         <div class="cov-item">
           <strong>What If I Say Something Dark?</strong>
-          Nobody gets alerted or called. You stay in control—crisis help below is user-initiated.
+          Nobody gets alerted or called. The chat bot can't report you or share what you type. Crisis help below is there when you want it.
         </div>
         <div class="cov-item">
           <strong>Separate Lock & Quick Exit</strong>
@@ -686,15 +687,19 @@
         </div>
       </div>
 
-      <div class="pin-box">
-        <label for="pin-input" class="tiny">Enter App PIN to unlock</label>
+      <form id="lock-form" class="pin-box" autocomplete="off">
+        <label for="pin-input" id="lock-label" class="tiny"></label>
         <div class="pin-row">
-          <input id="pin-input" class="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off" />
-          <button id="unlock-btn" class="btn primary">Unlock</button>
+          <input id="pin-input" class="pin-input" type="password" autocomplete="off" />
+          <button id="unlock-btn" type="submit" class="btn primary">Unlock</button>
         </div>
-        <div class="pin-hint">Demo PIN: <strong>1234</strong>. This is a prototype: the PIN hides the screen but does not encrypt entries, so use sample data only.</div>
-        <div id="pin-error" class="pin-error"></div>
-      </div>
+        <div id="confirm-row" class="pin-row">
+          <input id="pin-confirm" class="pin-input" type="password" aria-label="Type the passphrase again" placeholder="Type it again" autocomplete="off" />
+        </div>
+        <div id="lock-hint" class="pin-hint"></div>
+        <div id="pin-error" class="pin-error" role="alert"></div>
+        <button id="lock-alt" type="button" class="btn small subtle"></button>
+      </form>
 
       <div class="crisis-bar">
         <span>Need straight talk right now?</span>
@@ -723,8 +728,8 @@
     </header>
 
     <div id="demo-banner" class="demo-banner">
-      <span>Loaded with <strong>made-up sample data</strong> so you can test every screen right away.</span>
-      <button id="clear-demo-btn" class="btn small subtle">Clear Demo Data</button>
+      <span><strong>Demo with made-up sample data.</strong> The demo is not encrypted. Your own journal is.</span>
+      <button id="clear-demo-btn" class="btn small subtle">Start My Own Journal</button>
     </div>
 
     <div class="layout">
@@ -1008,7 +1013,7 @@
           <div class="section-head">
             <div>
               <h1>Settings &amp; Encrypted Local Backup</h1>
-              <p>Exported backup files are encrypted with your password. Entries saved in this browser are not encrypted yet.</p>
+              <p>Exported backup files are encrypted with your password. Your own journal is encrypted in this browser too. The demo is not.</p>
             </div>
           </div>
 
@@ -1039,14 +1044,15 @@
             </div>
 
             <div class="card">
-              <h2>App Security &amp; PIN</h2>
-              <div class="stack" style="margin-top:10px;">
-                <label class="tiny">Change App PIN</label>
-                <div class="row">
-                  <input id="new-pin-input" type="password" inputmode="numeric" maxlength="8" class="input" style="flex:1;" placeholder="New PIN (4-8 digits)" />
-                  <button id="save-pin-btn" class="btn small primary">Save PIN</button>
-                </div>
-              </div>
+              <h2>Your Passphrase</h2>
+              <p id="demo-pass-note" class="muted">The demo opens with PIN 1234. You'll choose a private passphrase when you start your own journal.</p>
+              <form id="pass-form" class="stack" style="margin-top:10px;" autocomplete="off">
+                <input id="pass-current" type="password" class="input" placeholder="Current passphrase" aria-label="Current passphrase" autocomplete="off" />
+                <input id="pass-new" type="password" class="input" placeholder="New passphrase (10 or more characters)" aria-label="New passphrase" autocomplete="off" />
+                <input id="pass-confirm" type="password" class="input" placeholder="Type the new one again" aria-label="Type the new passphrase again" autocomplete="off" />
+                <button class="btn small primary" type="submit">Change Passphrase</button>
+                <p class="tiny">There is no reset. If you forget it, nobody can open this journal, including us. Backups keep the password you gave them.</p>
+              </form>
               <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
               <h3>Quick Exit Note</h3>
               <p class="tiny" style="margin-top:4px;margin-bottom:12px;">
@@ -1117,6 +1123,7 @@
       <div class="item-card">
         <strong style="font-size:0.88rem;">Everyone starts with zero access</strong>
         <p class="tiny">Adding someone here only saves their name on this device. They can't see, edit, dispute, or close your Friction Points, and nothing tells them a topic exists.</p>
+        <p class="tiny">A therapist sees only what you choose to show them. Therapists can have a duty to act if they believe someone is in serious danger, so ask how they handle that before you share.</p>
       </div>
       <div class="stack">
         <h3>Trusted People (up to 4)</h3>
@@ -1177,7 +1184,9 @@
   <script>
     (function () {
       const STORAGE_KEY = 'ecw_local_v1_state';
-      const DEFAULT_PIN = '1234';
+      const DEMO_PIN = '1234';
+      const MIN_PASS = 10;
+      const KDF_ROUNDS = 600000;
 
       // ---- Dates: everything is stored as local YYYY-MM-DD ----
       const pad2 = n => String(n).padStart(2, '0');
@@ -1222,13 +1231,15 @@
         st.hold = (st.hold || []).map(h => isKey(h.date) ? h : { ...h, date: parseDay(h.date) || todayKey() });
         st.sessions = st.sessions || [];
         st.live = st.live || null;
+        st.draft = st.draft || '';
+        delete st.pin; // older versions kept the PIN next to the data
         return st;
       }
 
       function getDefaultDemoState() {
         const T = todayKey(), ago = n => addDays(T, -n);
         return {
-          pin: DEFAULT_PIN,
+          draft: '',
           isDemo: true,
           lastBackup: null,
           backupReminder: false,
@@ -1341,23 +1352,74 @@
         return s;
       }
 
-      let state = loadState();
+      let state = getEmptyState(); // real data is only in memory while unlocked
       let currentTier = 'hour';
       let cursor = todayKey(); // the day the overview is centered on
       let activeGap = null;
 
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) return migrate(JSON.parse(raw));
-        } catch (e) {}
-        return getDefaultDemoState();
+      // =====================================================================
+      // Storage. The demo is saved as plain text. A real journal is only ever saved encrypted
+      // (AES-256-GCM, key made from the passphrase with PBKDF2-SHA-256).
+      //   demo   = sample data, PIN 1234        setup = no journal yet, choose a passphrase
+      //   vault  = encrypted journal            old   = plain journal from an earlier version
+      // =====================================================================
+      let locked = true;
+      let vaultKey = null, vaultSalt = null;
+      let setupState = null; // data waiting for a passphrase
+      let wantSetup = false;
+      let writeGen = 0, nextWrite = null, writing = null;
+
+      const canEncrypt = () => !!(window.crypto && crypto.subtle);
+      const toB64 = u8 => { let t = ''; for (let i = 0; i < u8.length; i += 8192) t += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(t); };
+      const fromB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+
+      function readStored() {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { return null; }
+      }
+      function mode() {
+        if (wantSetup) return 'setup';
+        const x = readStored();
+        if (!x || x.isDemo) return 'demo';
+        if (x.vault) return 'vault';
+        return x.fresh ? 'setup' : 'old';
       }
 
+      async function seal(json, key, salt) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(json));
+        return JSON.stringify({ vault: 1, rounds: KDF_ROUNDS, salt: toB64(salt), iv: toB64(iv), data: toB64(new Uint8Array(data)) });
+      }
+      // Throws if the passphrase is wrong or the data was changed.
+      async function openVault(x, pass) {
+        const salt = fromB64(x.salt), key = await deriveKey(pass, salt, x.rounds);
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(x.iv) }, key, fromB64(x.data));
+        return { key, salt, data: JSON.parse(new TextDecoder().decode(plain)) };
+      }
+
+      function saveFailed() { toast("Couldn't save in this browser. Export a backup so you don't lose this."); }
+
+      // Returns a promise that settles once everything so far is written.
       function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (e) {}
+        if (locked) return Promise.resolve();
+        const json = JSON.stringify(state);
+        if (state.isDemo) {
+          try { localStorage.setItem(STORAGE_KEY, json); } catch (e) { saveFailed(); }
+          return Promise.resolve();
+        }
+        nextWrite = { json, key: vaultKey, salt: vaultSalt, gen: writeGen };
+        if (!writing) writing = drainWrites();
+        return writing;
+      }
+      async function drainWrites() {
+        while (nextWrite) {
+          const w = nextWrite;
+          nextWrite = null;
+          try {
+            const sealed = await seal(w.json, w.key, w.salt);
+            if (w.gen === writeGen) localStorage.setItem(STORAGE_KEY, sealed);
+          } catch (e) { saveFailed(); }
+        }
+        writing = null;
       }
 
       function toast(msg) {
@@ -1380,35 +1442,156 @@
       const lockScreen = document.getElementById('lock-screen');
       const appEl = document.getElementById('app');
 
+      const $ = id => document.getElementById(id);
+
+      function renderLock() {
+        const m = mode(), setup = m === 'setup', demo = m === 'demo', words = setup || m === 'vault';
+        const input = $('pin-input');
+        input.value = ''; $('pin-confirm').value = '';
+        $('pin-error').textContent = '';
+        input.classList.toggle('words', words);
+        $('pin-confirm').classList.toggle('words', words);
+        input.inputMode = words ? 'text' : 'numeric';
+        input.placeholder = words ? '' : '••••';
+        $('confirm-row').style.display = setup ? '' : 'none';
+        $('lock-label').textContent = setup ? 'Choose a passphrase for your journal'
+          : m === 'vault' ? 'Enter your passphrase' : 'Enter PIN to unlock';
+        $('unlock-btn').textContent = setup ? 'Create' : 'Unlock';
+        $('lock-hint').textContent = setup
+          ? `Use ${MIN_PASS} or more characters. Four random words work well. It encrypts your journal on this device. There is no reset, so if you forget it, nobody can open your journal, including us. This is still a prototype, so please stick to sample entries for now.`
+          : m === 'vault' ? 'Your journal is encrypted on this device.'
+          : demo ? 'Demo PIN: 1234. The demo uses made-up data and is not encrypted.'
+          : 'Next you will choose a passphrase so your journal can be encrypted.';
+        $('lock-alt').textContent = setup ? 'Go to the demo instead' : 'Forgot it? Erase and start over';
+        $('lock-alt').style.display = demo || (setup && setupState) ? 'none' : '';
+      }
+
+      function clearScreen() {
+        state = getEmptyState();
+        activeGap = null;
+        document.querySelectorAll('#app input, #app textarea, .modal-backdrop input, .modal-backdrop textarea').forEach(el => {
+          if (el.type !== 'checkbox') el.value = '';
+        });
+        $('gap-markers-list').innerHTML = '';
+        $('gap-modal-range').textContent = '';
+        renderAll();
+        renderRosterModal();
+      }
+
+      // Saves, then drops the key and everything readable from the page.
       function lockApp() {
+        let saved = Promise.resolve();
+        if (!locked) {
+          state.draft = $('chat-input').value;
+          saved = saveState();
+        }
+        locked = true;
+        vaultKey = vaultSalt = null;
         lockScreen.classList.remove('hidden');
         appEl.classList.add('blurred');
         appEl.inert = true;
         document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
-        document.getElementById('pin-input').value = '';
-        document.getElementById('pin-error').textContent = '';
+        clearScreen();
+        // Wait for the save before deciding what the lock screen should say.
+        return saved.then(renderLock);
       }
 
-      function unlockApp() {
-        const entered = document.getElementById('pin-input').value.trim();
-        if (entered === state.pin) {
-          lockScreen.classList.add('hidden');
-          appEl.classList.remove('blurred');
-          appEl.inert = false;
-          renderAll();
-        } else {
-          document.getElementById('pin-error').textContent = 'PIN didn\'t match. Try again.';
+      function openApp(data) {
+        state = data;
+        locked = false;
+        lockScreen.classList.add('hidden');
+        appEl.classList.remove('blurred');
+        appEl.inert = false;
+        $('pin-input').value = ''; $('pin-confirm').value = '';
+        cursor = todayKey();
+        $('chat-input').value = state.draft || '';
+        document.querySelector('.nav-btn[data-view="timeline"]').click(); // always open on the journal
+        showTier('hour');
+        renderAll();
+      }
+
+      let busy = false;
+      async function submitLock() {
+        if (busy) return;
+        const m = mode(), entered = $('pin-input').value, stored = readStored();
+        const fail = t => { $('pin-error').textContent = t; };
+        if (m === 'demo') {
+          if (entered.trim() !== DEMO_PIN) return fail("PIN didn't match. The demo PIN is 1234.");
+          return openApp(stored ? migrate(stored) : getDefaultDemoState());
         }
+        if (m === 'old') {
+          if (entered.trim() !== (stored.pin || DEMO_PIN)) return fail("PIN didn't match. Try again.");
+          setupState = migrate(stored);
+          wantSetup = true;
+          renderLock();
+          return $('pin-input').focus();
+        }
+        if (!canEncrypt()) return fail("This browser can't encrypt here, so a private journal isn't available. Try a current version of Chrome, Edge, Firefox or Safari.");
+        if (m === 'setup') {
+          if (entered.length < MIN_PASS) return fail(`Please use at least ${MIN_PASS} characters.`);
+          if (entered !== $('pin-confirm').value) return fail("Those two didn't match. Try again.");
+        }
+        busy = true;
+        $('unlock-btn').disabled = true;
+        $('unlock-btn').textContent = 'One moment…';
+        try {
+          if (m === 'setup') {
+            const salt = crypto.getRandomValues(new Uint8Array(16));
+            const key = await deriveKey(entered, salt, KDF_ROUNDS);
+            const data = setupState || getEmptyState();
+            data.isDemo = false;
+            localStorage.setItem(STORAGE_KEY, await seal(JSON.stringify(data), key, salt));
+            vaultKey = key; vaultSalt = salt;
+            setupState = null; wantSetup = false;
+            openApp(data);
+            toast('Your journal is ready and encrypted.');
+          } else {
+            const v = await openVault(stored, entered);
+            vaultKey = v.key; vaultSalt = v.salt;
+            openApp(migrate(v.data));
+          }
+        } catch (e) {
+          fail(m === 'setup' ? "Couldn't save in this browser, so the journal wasn't created." : "That passphrase didn't match. Try again.");
+        }
+        busy = false;
+        $('unlock-btn').disabled = false;
+        $('unlock-btn').textContent = mode() === 'setup' ? 'Create' : 'Unlock';
       }
 
-      document.getElementById('unlock-btn').addEventListener('click', unlockApp);
-      document.getElementById('pin-input').addEventListener('keydown', e => {
-        if (e.key === 'Enter') unlockApp();
+      $('lock-form').addEventListener('submit', e => { e.preventDefault(); submitLock(); });
+      $('lock-alt').addEventListener('click', () => {
+        if (busy) return;
+        if (mode() === 'setup') {
+          wantSetup = false;
+          const x = readStored();
+          if (x && x.fresh) localStorage.removeItem(STORAGE_KEY);
+        } else {
+          if (!confirm('Erase this journal from this browser? It cannot be undone. A backup file you exported can still be restored.')) return;
+          eraseAll();
+        }
+        renderLock();
       });
-      document.getElementById('lock-now-btn').addEventListener('click', lockApp);
-      document.getElementById('quick-exit-btn').addEventListener('click', () => {
-        lockApp();
-        window.location.replace('https://weather.com');
+      $('lock-now-btn').addEventListener('click', lockApp);
+      $('quick-exit-btn').addEventListener('click', () => {
+        // Leave right away; give the last save a moment at most.
+        Promise.race([lockApp(), new Promise(done => setTimeout(done, 400))])
+          .finally(() => window.location.replace('https://weather.com'));
+      });
+
+      function eraseAll() {
+        writeGen++; // cancels any save still in progress
+        nextWrite = null;
+        locked = true;
+        setupState = null; wantSetup = false;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ fresh: true })); } catch (e) { localStorage.removeItem(STORAGE_KEY); }
+      }
+
+      // If another tab changes the journal, lock this one so it can't overwrite newer entries.
+      window.addEventListener('storage', e => {
+        if (locked || (e.key !== null && e.key !== STORAGE_KEY)) return;
+        writeGen++; nextWrite = null;
+        locked = true;
+        lockApp().then(() => { $('pin-error').textContent = 'Locked because this journal was used in another tab.'; });
       });
 
       // Crisis Modals
@@ -1423,11 +1606,8 @@
       });
 
       // Demo Banner
-      document.getElementById('clear-demo-btn').addEventListener('click', () => {
-        state = getEmptyState();
-        saveState();
-        renderAll();
-        toast('Demo data cleared. Fresh local slate.');
+      $('clear-demo-btn').addEventListener('click', () => {
+        lockApp().then(() => { wantSetup = true; renderLock(); $('pin-input').focus(); });
       });
 
       // Navigation
@@ -1917,6 +2097,7 @@
         toast(`Session saved: ${minutes(length)}.`);
       }
       function tickSession() {
+        if (locked) return;
         const live = state.live;
         if (!live) return;
         const t = liveElapsed(), last = live.spans[live.spans.length - 1];
@@ -1936,9 +2117,8 @@
         saveState(); renderSession();
       });
       document.getElementById('chat-input').addEventListener('input', noteActivity);
-      window.addEventListener('pagehide', () => { if (state.live) saveState(); });
+      window.addEventListener('pagehide', () => { if (!locked && state.live) saveState(); });
 
-      document.getElementById('silence-pref').value = state.silencePref;
       document.getElementById('silence-pref').addEventListener('change', e => {
         state.silencePref = e.target.value;
         saveState();
@@ -2042,7 +2222,6 @@
       // =====================================================================
       // Friction Points, Outlets & Substance Logging
       // =====================================================================
-      document.getElementById('boundary-wording').value = state.boundaryMode;
       document.getElementById('boundary-wording').addEventListener('change', e => {
         state.boundaryMode = e.target.value;
         saveState();
@@ -2283,11 +2462,11 @@
       // =====================================================================
       // Settings: Encrypted Local Backup / Restore (Web Crypto PBKDF2 + AES-GCM)
       // =====================================================================
-      async function deriveKey(password, salt) {
+      async function deriveKey(password, salt, rounds) {
         const enc = new TextEncoder();
         const keyMat = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
         return crypto.subtle.deriveKey(
-          { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+          { name: 'PBKDF2', salt, iterations: rounds, hash: 'SHA-256' },
           keyMat,
           { name: 'AES-GCM', length: 256 },
           false,
@@ -2297,27 +2476,29 @@
 
       document.getElementById('export-backup-btn').addEventListener('click', async () => {
         const pw = document.getElementById('backup-password').value;
-        if (!pw) return toast('Enter a backup password first.');
+        if (pw.length < MIN_PASS) return toast(`Use a backup password of at least ${MIN_PASS} characters.`);
         try {
           const salt = crypto.getRandomValues(new Uint8Array(16));
           const iv = crypto.getRandomValues(new Uint8Array(12));
-          const key = await deriveKey(pw, salt);
+          const key = await deriveKey(pw, salt, KDF_ROUNDS);
           const encoded = new TextEncoder().encode(JSON.stringify(state));
           const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
 
           const payload = {
             format: 'ecw-encrypted-v1',
+            rounds: KDF_ROUNDS,
             salt: Array.from(salt),
             iv: Array.from(iv),
             data: Array.from(new Uint8Array(cipher))
           };
           const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-          const d = new Date().toISOString().slice(0, 10);
+          const d = todayKey();
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
           a.download = `backup-${d}.json`;
           a.click();
 
+          document.getElementById('backup-password').value = '';
           state.lastBackup = new Date().toLocaleDateString();
           saveState();
           document.getElementById('last-backup-label').textContent = state.lastBackup;
@@ -2336,9 +2517,20 @@
           const salt = new Uint8Array(raw.salt);
           const iv = new Uint8Array(raw.iv);
           const cipher = new Uint8Array(raw.data);
-          const key = await deriveKey(pw, salt);
+          const key = await deriveKey(pw, salt, raw.rounds || 100000); // older backups used 100,000
           const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
-          state = migrate(JSON.parse(new TextDecoder().decode(decrypted)));
+          const restored = migrate(JSON.parse(new TextDecoder().decode(decrypted)));
+          document.getElementById('restore-password').value = '';
+          document.getElementById('restore-file').value = '';
+          if (state.isDemo && !restored.isDemo) {
+            // A real journal never gets saved unencrypted, so choose a passphrase first.
+            await lockApp();
+            setupState = restored; wantSetup = true;
+            renderLock();
+            return toast('Backup opened. Choose a passphrase to finish.');
+          }
+          if (!state.isDemo) restored.isDemo = false;
+          state = restored;
           saveState();
           renderAll();
           toast('Backup restored successfully.');
@@ -2347,25 +2539,31 @@
         }
       });
 
-      document.getElementById('backup-reminder-toggle').checked = state.backupReminder;
       document.getElementById('backup-reminder-toggle').addEventListener('change', e => {
         state.backupReminder = e.target.checked; saveState();
       });
 
-      document.getElementById('save-pin-btn').addEventListener('click', () => {
-        const np = document.getElementById('new-pin-input').value.trim();
-        if (np.length < 4) return toast('PIN must be 4–8 digits.');
-        state.pin = np; saveState();
-        document.getElementById('new-pin-input').value = '';
-        toast('App PIN updated.');
+      $('pass-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const next = $('pass-new').value;
+        if (next.length < MIN_PASS) return toast(`Please use at least ${MIN_PASS} characters.`);
+        if (next !== $('pass-confirm').value) return toast("The new passphrases didn't match.");
+        try {
+          await saveState();
+          await openVault(readStored(), $('pass-current').value);
+        } catch (err) { return toast("Your current passphrase didn't match."); }
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const key = await deriveKey(next, salt, KDF_ROUNDS);
+        if (locked) return;
+        vaultKey = key; vaultSalt = salt;
+        await saveState();
+        ['pass-current', 'pass-new', 'pass-confirm'].forEach(id => { $(id).value = ''; });
+        toast('Passphrase changed.');
       });
 
       document.getElementById('wipe-all-btn').addEventListener('click', () => {
         if (confirm('Wipe all local ECW data from this browser? This cannot be undone.')) {
-          localStorage.removeItem(STORAGE_KEY);
-          state = getEmptyState();
-          saveState(); // so sample data does not come back on reload
-          renderAll();
+          eraseAll();
           lockApp();
           toast('All local data wiped.');
         }
@@ -2377,6 +2575,11 @@
       function renderAll() {
         document.getElementById('demo-banner').classList.toggle('hidden', !state.isDemo);
         document.getElementById('last-backup-label').textContent = state.lastBackup || 'Never';
+        $('silence-pref').value = state.silencePref;
+        $('boundary-wording').value = state.boundaryMode;
+        $('backup-reminder-toggle').checked = state.backupReminder;
+        $('demo-pass-note').style.display = state.isDemo ? '' : 'none';
+        $('pass-form').style.display = state.isDemo ? 'none' : '';
         renderRoster();
         renderChat();
         renderSession();
@@ -2391,6 +2594,7 @@
       }
 
       renderAll();
+      renderLock();
     })();
   </script>
 </body>
