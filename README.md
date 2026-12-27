@@ -1,5 +1,7 @@
 # ECW Local-First Journal (prototype)
 
+**Status:** v1, a solo, offline, local-first prototype. It is seeded with sample data (Demo PIN: `1234`), with zero cloud and zero tracking.
+
 A private, offline journal for people living with trauma, built by Ethos Creative Works. No accounts, no cloud, and nothing shared unless the user chooses to export or show it.
 
 > **For adults 18 and over. Early prototype, so please use sample data only.** It has not been tested with real users, or reviewed by a clinician or an outside security expert.
