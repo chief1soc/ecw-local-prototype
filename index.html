@@ -1,0 +1,2120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ECW · Local-First Journal</title>
+  <style>
+    /* =====================================================================
+       ECW Calm Slate Design System — Zero harsh reds, zero external assets
+       ===================================================================== */
+    :root {
+      --bg-base: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-elevated: #273549;
+      --bg-input: #0b1220;
+      --border: #334155;
+      --border-soft: #263244;
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --sage: #34d399;
+      --sage-dim: #10b981;
+      --sage-bg: rgba(52, 211, 153, 0.12);
+      --slate-gap: #475569;
+      --slate-gap-bg: rgba(71, 85, 105, 0.25);
+      --accent-blue: #38bdf8;
+      --accent-blue-bg: rgba(56, 189, 248, 0.12);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* =====================================================================
+       2 a.m. Welcome & PIN Lock Overlay
+       ===================================================================== */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: radial-gradient(circle at top, #17233a 0%, #0f172a 65%);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    #lock-screen.hidden { display: none; }
+
+    .lock-card {
+      margin: auto; /* keeps the top reachable when taller than the screen */
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      font-size: 1.05rem;
+    }
+    .brand-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: var(--sage);
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.45);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+    }
+    .pill.sage { background: var(--sage-bg); border-color: rgba(52, 211, 153, 0.35); color: var(--sage); }
+    .pill.blue { background: var(--accent-blue-bg); border-color: rgba(56, 189, 248, 0.35); color: var(--accent-blue); }
+    .pill.slate { background: var(--slate-gap-bg); border-color: var(--slate-gap); color: var(--text-secondary); }
+
+    .lock-title { font-size: 1.35rem; font-weight: 700; margin-bottom: 6px; }
+    .lock-sub { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 18px; }
+
+    .covenant-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .cov-item {
+      background: var(--bg-base);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+    .cov-item strong { display: block; color: var(--text-primary); margin-bottom: 2px; font-size: 0.8rem; }
+
+    .pin-box {
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .pin-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .pin-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-size: 1.15rem;
+      letter-spacing: 0.35em;
+      text-align: center;
+      outline: none;
+    }
+    .pin-input:focus { border-color: var(--sage); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+    .btn:hover { background: #334155; }
+    .btn.primary { background: var(--sage-dim); border-color: var(--sage); color: #052e16; }
+    .btn.primary:hover { background: var(--sage); }
+    .btn.subtle { background: transparent; border-color: var(--border); color: var(--text-secondary); }
+    .btn.subtle:hover { color: var(--text-primary); background: var(--bg-elevated); }
+    .btn.small { padding: 6px 11px; font-size: 0.78rem; border-radius: 8px; }
+    .btn.full { width: 100%; }
+
+    .crisis-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px 14px;
+      font-size: 0.82rem;
+    }
+    .crisis-bar span { color: var(--text-secondary); }
+    .pin-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 8px; }
+    .pin-error { font-size: 0.78rem; color: #cbd5e1; margin-top: 6px; min-height: 18px; }
+
+    /* =====================================================================
+       Main App Shell
+       ===================================================================== */
+    #app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    #app.blurred { filter: blur(8px); pointer-events: none; user-select: none; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .demo-banner {
+      background: var(--slate-gap-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 18px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .demo-banner.hidden { display: none; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      flex: 1;
+      max-width: 1360px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Sidebar Navigation + Circle Roster */
+    .sidebar {
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      background: rgba(15, 23, 42, 0.6);
+    }
+
+    .nav-list { display: flex; flex-direction: column; gap: 4px; }
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+    }
+    .nav-btn:hover { background: var(--bg-surface); color: var(--text-primary); }
+    .nav-btn.active {
+      background: var(--bg-surface);
+      border-color: var(--border);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+    .nav-badge {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+    }
+
+    /* Circle Roster */
+    .roster-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+    .roster-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .roster-title { font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
+
+    .roster-group-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin: 10px 0 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .circle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-base);
+      border: 1px solid var(--border-soft);
+      margin-bottom: 6px;
+      font-size: 0.8rem;
+    }
+    .circle-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .avatar {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; font-weight: 700; flex-shrink: 0;
+      background: var(--bg-elevated); color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+    .avatar.sage { border-color: var(--sage); color: var(--sage); background: var(--sage-bg); }
+    .avatar.blue { border-color: var(--accent-blue); color: var(--accent-blue); background: var(--accent-blue-bg); }
+    .avatar.lead { border-color: #cbd5e1; color: #f8fafc; background: #334155; }
+    .circle-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 0.79rem; }
+    .circle-meta { font-size: 0.68rem; color: var(--text-muted); }
+
+    /* Stacked Translucent Primary Battle Buddy Slot */
+    .buddy-stack {
+      position: relative;
+      padding-bottom: 14px;
+      margin-bottom: 8px;
+    }
+    .buddy-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      transition: transform 0.2s, opacity 0.2s, border-color 0.2s;
+    }
+    .buddy-card.primary {
+      z-index: 2;
+      border-color: rgba(52, 211, 153, 0.45);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+    .buddy-card.backup {
+      position: absolute;
+      left: 8px;
+      right: -4px;
+      bottom: 0;
+      z-index: 1;
+      opacity: 0.42;
+      cursor: pointer;
+      border-style: dashed;
+      background: #131e33;
+      padding-top: 16px;
+    }
+    .buddy-card.backup:hover {
+      opacity: 0.75;
+      border-color: var(--text-secondary);
+    }
+
+    /* Main Content Area */
+    .main {
+      padding: 22px 24px 60px;
+      min-width: 0;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .section-head h1 { font-size: 1.35rem; font-weight: 700; }
+    .section-head p { font-size: 0.88rem; color: var(--text-secondary); margin-top: 2px; }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+    .card h3 { font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; color: var(--text-primary); }
+    .muted { color: var(--text-secondary); font-size: 0.85rem; }
+    .tiny { color: var(--text-muted); font-size: 0.76rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+
+    /* Timeline Tabs & Visual Strips */
+    .tabs {
+      display: inline-flex;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--bg-surface); color: var(--text-primary); }
+
+    .strip-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .day-tile {
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-base);
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .day-tile.active-entry { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.06); }
+    .day-tile.gap-tile {
+      background: var(--slate-gap-bg);
+      border-style: dashed;
+      border-color: var(--slate-gap);
+      cursor: pointer;
+    }
+    .day-tile.gap-tile:hover { border-color: var(--text-secondary); }
+    .day-tile.backfilled {
+      background: rgba(56, 189, 248, 0.08);
+      border-color: rgba(56, 189, 248, 0.45);
+      cursor: pointer;
+    }
+
+    .hour-bar {
+      display: flex;
+      height: 20px;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg-base);
+      margin: 12px 0 8px;
+    }
+    .seg-active { background: var(--sage-dim); }
+    .seg-pause { background: var(--slate-gap); }
+
+    /* Reset Tools + Breathing Dot */
+    .tool-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg-base);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+    }
+    .breath-stage {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px;
+      background: var(--bg-base);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      margin-top: 10px;
+    }
+    .breath-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--sage);
+      opacity: 0.8;
+      transform: scale(0.75);
+      transition: transform 0.3s ease;
+    }
+    .breath-dot.running {
+      animation: boxBreath 16s infinite ease-in-out;
+    }
+    @keyframes boxBreath {
+      0% { transform: scale(0.65); opacity: 0.55; }
+      25% { transform: scale(1.35); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 1; }
+      75% { transform: scale(0.65); opacity: 0.55; }
+      100% { transform: scale(0.65); opacity: 0.55; }
+    }
+
+    /* Scripted Bot Chat */
+    .chat-log {
+      background: var(--bg-base);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      max-height: 260px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .msg {
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      max-width: 88%;
+    }
+    .msg.user { align-self: flex-end; background: var(--bg-elevated); border: 1px solid var(--border); }
+    .msg.bot { align-self: flex-start; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); }
+    .msg.pause { align-self: center; background: var(--slate-gap-bg); color: var(--text-secondary); font-size: 0.76rem; border: 1px dashed var(--slate-gap); }
+
+    /* Form Controls */
+    .input, textarea, select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-size: 0.86rem;
+      outline: none;
+    }
+    .input:focus, textarea:focus, select:focus { border-color: var(--sage); }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+
+    /* List Items */
+    .item-card {
+      background: var(--bg-base);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 13px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    #crisis-modal { z-index: 1050; } /* must open above the lock screen */
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1100;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+      .layout { display: flex; flex-direction: column; }
+      .sidebar { display: contents; }
+      .nav-list { order: 1; flex-direction: row; flex-wrap: wrap; padding: 10px 14px 0; }
+      .nav-btn { width: auto; padding: 8px 10px; font-size: 0.8rem; border-color: var(--border); }
+      .main { order: 2; }
+      .roster-box { order: 3; margin: 0 14px 40px; }
+      .grid-2, .grid-3, .covenant-grid { grid-template-columns: 1fr; }
+      .main { padding: 16px 14px 50px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =====================================================================
+       2 A.M. WELCOME & PIN LOCK SCREEN
+       ===================================================================== -->
+  <div id="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-heading">
+    <div class="lock-card">
+      <div class="brand-row">
+        <div class="brand-mark">
+          <span class="brand-dot"></span>
+          <span>Ethos Creative Works</span>
+        </div>
+        <span class="pill sage">100% Local-Only</span>
+      </div>
+
+      <h1 id="lock-heading" class="lock-title">Quiet space. Your pace.</h1>
+      <p class="lock-sub">
+        Everything here stays strictly on this device. No cloud, no tracking, no external AI, and nothing shared unless you choose to export or show it yourself.
+      </p>
+
+      <div class="covenant-grid">
+        <div class="cov-item">
+          <strong>Zero Cloud / Zero Tracking</strong>
+          No server, no analytics, no speech APIs. This app never sends your words anywhere.
+        </div>
+        <div class="cov-item">
+          <strong>What If I Say Something Dark?</strong>
+          Nobody gets alerted or called. You stay in control—crisis help below is user-initiated.
+        </div>
+        <div class="cov-item">
+          <strong>Separate Lock & Quick Exit</strong>
+          Quick Exit locks this view and jumps straight to weather.com.
+        </div>
+        <div class="cov-item">
+          <strong>One-Tap Wipe Anytime</strong>
+          Clears this browser's copy in Settings. Backup files you exported stay where you saved them.
+        </div>
+        <div class="cov-item" style="grid-column:1/-1;">
+          <strong>Your Words Stay Yours</strong>
+          Nobody in your circle can see, edit, dispute, or close a Friction Point. Only you can, no matter who they are to you.
+        </div>
+      </div>
+
+      <div class="pin-box">
+        <label for="pin-input" class="tiny">Enter App PIN to unlock</label>
+        <div class="pin-row">
+          <input id="pin-input" class="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off" />
+          <button id="unlock-btn" class="btn primary">Unlock</button>
+        </div>
+        <div class="pin-hint">Demo PIN: <strong>1234</strong>. This is a prototype: the PIN hides the screen but does not encrypt entries, so use sample data only.</div>
+        <div id="pin-error" class="pin-error"></div>
+      </div>
+
+      <div class="crisis-bar">
+        <span>Need straight talk right now?</span>
+        <button id="crisis-btn-lock" class="btn small">988 (Press 1 Veterans)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MAIN APPLICATION SHELL
+       ===================================================================== -->
+  <div id="app" class="blurred" inert>
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark">
+          <span class="brand-dot"></span>
+          <span>ECW</span>
+        </div>
+        <span class="pill slate">Solo · Offline v1</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="crisis-btn-top" class="btn small">988 (Press 1)</button>
+        <button id="lock-now-btn" class="btn small subtle">Lock</button>
+        <button id="quick-exit-btn" class="btn small" title="Locks app and opens weather.com">Quick Exit ↗</button>
+      </div>
+    </header>
+
+    <div id="demo-banner" class="demo-banner">
+      <span>Loaded with <strong>made-up sample data</strong> so you can test every screen right away.</span>
+      <button id="clear-demo-btn" class="btn small subtle">Clear Demo Data</button>
+    </div>
+
+    <div class="layout">
+      <!-- SIDEBAR: NAV + CIRCLE ROSTER -->
+      <aside class="sidebar">
+        <nav class="nav-list" aria-label="Primary">
+          <button class="nav-btn active" data-view="timeline">Timeline &amp; Session <span class="nav-badge">5-tier</span></button>
+          <button class="nav-btn" data-view="friction">Friction &amp; Outlets</button>
+          <button class="nav-btn" data-view="hold">Hold for Review <span id="hold-count" class="nav-badge">0</span></button>
+          <button class="nav-btn" data-view="bulletin">Badges &amp; Bulletin</button>
+          <button class="nav-btn" data-view="settings">Settings &amp; Backup</button>
+        </nav>
+
+        <!-- Circle Roster (Solo-Mode Friendly) -->
+        <section class="roster-box" aria-label="Circle Roster">
+          <div class="roster-header">
+            <span class="roster-title">Circle Roster</span>
+            <button id="manage-roster-btn" class="btn small subtle" style="padding:3px 8px;font-size:0.7rem;">Manage</button>
+          </div>
+          <p class="tiny" style="margin-bottom:8px;">Solo mode works completely without adding anyone. All slots start private.</p>
+
+          <!-- Primary Battle Buddy (Stacked Translucent Slot) -->
+          <div class="roster-group-label">
+            <span>Battle Buddy</span>
+            <span id="swap-buddy-link" style="cursor:pointer;color:var(--accent-blue);">Swap</span>
+          </div>
+          <div id="buddy-stack-container" class="buddy-stack"></div>
+
+          <!-- Lead Therapist -->
+          <div class="roster-group-label"><span>Lead Therapist</span><span>Bulletins only</span></div>
+          <div id="therapist-slot"></div>
+
+          <!-- Local AI Companion Bot -->
+          <div class="roster-group-label"><span>Companion Bot</span><span>On-Device</span></div>
+          <div class="circle-row">
+            <div class="circle-left">
+              <div class="avatar blue">AI</div>
+              <div>
+                <div class="circle-name">Local Companion</div>
+                <div class="circle-meta">Scripted · Private</div>
+              </div>
+            </div>
+            <span class="pill blue" style="font-size:0.65rem;padding:2px 6px;">Local</span>
+          </div>
+
+          <!-- Up to 4 Trusted People -->
+          <div class="roster-group-label"><span>Trusted People</span><span id="trusted-count">0/4</span></div>
+          <div id="trusted-list"></div>
+        </section>
+      </aside>
+
+      <!-- MAIN VIEWS -->
+      <main class="main">
+        <!-- ==================== VIEW 1: TIMELINE & 60-MIN SESSION ==================== -->
+        <section id="view-timeline" class="view active">
+          <div class="section-head">
+            <div>
+              <h1>Timeline &amp; Session</h1>
+              <p>Neutral slate marks pauses and quiet days—never red flags, never falling behind.</p>
+            </div>
+            <div class="tabs" role="tablist">
+              <button class="tab-btn active" data-tier="hour">Hour (60m)</button>
+              <button class="tab-btn" data-tier="day">Day</button>
+              <button class="tab-btn" data-tier="week">Week</button>
+              <button class="tab-btn" data-tier="month">Month</button>
+              <button class="tab-btn" data-tier="year">Year</button>
+            </div>
+          </div>
+
+          <!-- HOUR: 60-MIN WALL-CLOCK SESSION -->
+          <div id="tier-hour" class="tier-panel">
+            <div class="grid-2">
+              <div class="card">
+                <div class="item-top" style="margin-bottom:8px;">
+                  <h2>60-Min Wall-Clock Session</h2>
+                  <span id="session-timer" class="pill sage">60:00</span>
+                </div>
+                <p class="tiny" style="margin-bottom:8px;">Silence preference during pauses:</p>
+                <div class="row" style="margin-bottom:10px;">
+                  <select id="silence-pref" style="flex:1;">
+                    <option value="quiet">Total quiet until I type again</option>
+                    <option value="soft">One soft check-in: "I'm still here, no rush."</option>
+                  </select>
+                  <button id="toggle-session-btn" class="btn small primary">Start</button>
+                  <button id="simulate-pause-btn" class="btn small subtle">Log Pause</button>
+                </div>
+
+                <div class="hour-bar" title="Sage = active, Slate = silent pause">
+                  <div class="seg-active" style="width:45%"></div>
+                  <div class="seg-pause" style="width:15%"></div>
+                  <div class="seg-active" style="width:25%"></div>
+                  <div class="seg-pause" style="width:15%"></div>
+                </div>
+                <div class="row tiny" style="justify-content:space-between;margin-bottom:12px;">
+                  <span>Sage: Active check-in</span>
+                  <span>Slate: Neutral pause (breathing / water)</span>
+                </div>
+
+                <div id="chat-log" class="chat-log"></div>
+                <div class="row">
+                  <input id="chat-input" class="input" style="flex:1;" placeholder="Type straight talk here (stays 100% local)..." />
+                  <button id="chat-send-btn" class="btn primary">Send</button>
+                </div>
+                <div class="row" style="margin-top:8px;">
+                  <button id="park-hold-btn" class="btn small subtle">Park Draft in Hold for Review</button>
+                </div>
+              </div>
+
+              <!-- Reset Tools (Custom Order) -->
+              <div class="card">
+                <h2>Reset Tools (Your Order)</h2>
+                <p class="muted" style="margin-bottom:12px;">Reorder to match what actually helps you. Closing eyes or breathing drills aren't forced.</p>
+                <div id="reset-tools-list"></div>
+                <div class="breath-stage">
+                  <div id="breath-dot" class="breath-dot"></div>
+                  <div style="flex:1;">
+                    <div style="font-size:0.84rem;font-weight:600;">Visual Box-Breathing Dot</div>
+                    <div id="breath-label" class="tiny">Stopped · 4s in · 4s hold · 4s out · 4s hold</div>
+                  </div>
+                  <button id="breath-toggle-btn" class="btn small">Start</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- DAY / WEEK / MONTH / YEAR -->
+          <div id="tier-overview" class="tier-panel" style="display:none;">
+            <div class="card">
+              <div class="item-top">
+                <div>
+                  <h2 id="overview-title">Week View</h2>
+                  <p id="overview-sub" class="muted">Tap any neutral-slate gap to backfill entries or pin Event Markers.</p>
+                </div>
+                <span class="pill slate">Neutral Slate = No entries</span>
+              </div>
+              <div id="timeline-strip" class="strip-grid"></div>
+            </div>
+
+            <div class="card">
+              <h3>Sleep &amp; Night Tags (Plain, Optional)</h3>
+              <p class="tiny" style="margin-bottom:10px;">Audio recording is off in v1 local mode. Always get a partner's okay before recording a shared bedroom in future versions.</p>
+              <div class="row" id="sleep-tags-row">
+                <button class="btn small subtle" data-sleep="3 a.m. wake-up">3 a.m. wake-up</button>
+                <button class="btn small subtle" data-sleep="Shouting / distress sounds">Shouting / distress sounds</button>
+                <button class="btn small subtle" data-sleep="Tossing around all night">Tossing around all night</button>
+              </div>
+              <div id="sleep-log-output" class="tiny" style="margin-top:8px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: FRICTION POINTS, OUTLETS & SUBSTANCE ==================== -->
+        <section id="view-friction" class="view">
+          <div class="section-head">
+            <div>
+              <h1>Friction Points, Outlets &amp; Tracking</h1>
+              <p>Every status change is your call. Nothing gets marked "fixed" by a bot.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="item-top" style="margin-bottom:10px;">
+              <h2>Anti-Boxing-Match Boundary Wording</h2>
+              <span class="pill blue">Stealth-Safe</span>
+            </div>
+            <p class="tiny" style="margin-bottom:8px;">Choose what shows if someone pushes on a closed topic:</p>
+            <select id="boundary-wording">
+              <option value="neutral">"This topic isn't available" (neutral stealth — doesn't tip off controlling people)</option>
+              <option value="warm">"Asked to leave this alone for now. It's not about you, try again later."</option>
+            </select>
+          </div>
+
+          <div class="grid-2">
+            <!-- Friction Points -->
+            <div class="card">
+              <div class="item-top" style="margin-bottom:10px;">
+                <h2>Friction Points</h2>
+                <span class="tiny">Active → Manageable → Cleared (Reopen anytime)</span>
+              </div>
+              <div class="row" style="margin-bottom:12px;">
+                <input id="new-friction-input" class="input" style="flex:1;" placeholder="e.g., Freezing up in crowds..." />
+                <button id="add-friction-btn" class="btn small primary">Add</button>
+              </div>
+              <div id="friction-list"></div>
+            </div>
+
+            <!-- Custom Outlets -->
+            <div class="card">
+              <div class="item-top" style="margin-bottom:10px;">
+                <h2>Custom Outlets</h2>
+                <span class="tiny">Active · On the Shelf · Retired</span>
+              </div>
+              <div class="row" style="margin-bottom:12px;">
+                <input id="new-outlet-input" class="input" style="flex:1;" placeholder="e.g., Walking the dog, fixing something..." />
+                <button id="add-outlet-btn" class="btn small primary">Add</button>
+              </div>
+              <div id="outlets-list"></div>
+            </div>
+          </div>
+
+          <!-- Substance Logging -->
+          <div class="card">
+            <div class="item-top" style="margin-bottom:8px;">
+              <h2>Plain-Language Substance Tracking</h2>
+              <span id="substance-status-pill" class="pill sage">Tracking</span>
+            </div>
+            <p class="muted" style="margin-bottom:12px;">
+              Plain words only—no shame, and never the word "relapse." Logged days stay on the board even when paused.
+            </p>
+            <div class="row" style="margin-bottom:12px;">
+              <select id="substance-type" style="width:auto;min-width:160px;">
+                <option>Alcohol</option>
+                <option>Nicotine</option>
+                <option>Cannabis</option>
+                <option>Skipped</option>
+                <option>Custom</option>
+                <option>Rather not say</option>
+              </select>
+              <button id="log-substance-day-btn" class="btn small primary">Log Today (+1 Day)</button>
+              <button id="pause-substance-btn" class="btn small subtle">Pause After a Slip</button>
+              <button id="resume-substance-btn" class="btn small subtle">Resume</button>
+            </div>
+            <div id="substance-banner" class="item-card" style="background:var(--slate-gap-bg);border-color:var(--slate-gap);"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: HOLD FOR REVIEW ==================== -->
+        <section id="view-hold" class="view">
+          <div class="section-head">
+            <div>
+              <h1>Hold for Review Queue</h1>
+              <p>Park late-night, exhausted, or rough-draft entries here. Nothing leaves Hold automatically.</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row" style="margin-bottom:12px;">
+              <input id="hold-new-input" class="input" style="flex:1;" placeholder="Write a draft to cool off before verifying..." />
+              <button id="hold-add-btn" class="btn small primary">Save to Hold</button>
+            </div>
+            <div id="hold-list"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: BADGES & THERAPIST BULLETIN ==================== -->
+        <section id="view-bulletin" class="view">
+          <div class="section-head">
+            <div>
+              <h1>Profile Badges &amp; Therapist Bulletin</h1>
+              <p>All badges start Private on day one. Preview and approve before sharing anything.</p>
+            </div>
+            <button id="create-bulletin-btn" class="btn primary">Generate New Bulletin Snapshot</button>
+          </div>
+
+          <div class="card">
+            <h2>Badge Row (Individual Public / Private Toggles)</h2>
+            <p class="tiny" style="margin-bottom:12px;">Active in Therapy tiers: 1m / 6m / 1y. Toggling only changes what goes into your approved Bulletin preview.</p>
+            <div id="badges-grid" class="grid-3"></div>
+          </div>
+
+          <div class="card">
+            <div class="item-top" style="margin-bottom:8px;">
+              <h2>Immutable Therapist Bulletins</h2>
+              <span class="pill slate">Already-sent copies don't auto-update</span>
+            </div>
+            <p class="muted" style="margin-bottom:14px;">
+              Each snapshot opens with <em>"Is it okay if we talk about this?"</em> and preserves what you approved. Add a dated <strong>Post-Session Note</strong> underneath anytime—it auto-feeds into your next Bulletin.
+            </p>
+            <div id="bulletins-list"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 5: SETTINGS & ENCRYPTED BACKUP ==================== -->
+        <section id="view-settings" class="view">
+          <div class="section-head">
+            <div>
+              <h1>Settings &amp; Encrypted Local Backup</h1>
+              <p>Exported backup files are encrypted with your password. Entries saved in this browser are not encrypted yet.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h2>Password-Locked Backup</h2>
+              <p class="muted" style="margin-bottom:10px;">
+                Last backup: <strong id="last-backup-label">Never</strong>
+              </p>
+              <p class="tiny" style="margin-bottom:12px;">
+                If you lose this password (or both the phone and this file), we can't recover your data.
+              </p>
+              <div class="stack">
+                <input id="backup-password" type="password" class="input" placeholder="Choose backup password" />
+                <button id="export-backup-btn" class="btn primary">Export Encrypted backup-YYYY-MM-DD.json</button>
+                <label class="row tiny" style="cursor:pointer;">
+                  <input id="backup-reminder-toggle" type="checkbox" />
+                  <span>Opt-in reminder to back up periodically</span>
+                </label>
+              </div>
+              <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+              <h3>Restore from Encrypted Backup</h3>
+              <div class="stack" style="margin-top:8px;">
+                <input id="restore-file" type="file" accept=".json,application/json" class="input" />
+                <input id="restore-password" type="password" class="input" placeholder="Enter backup password" />
+                <button id="restore-backup-btn" class="btn">Restore Backup</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>App Security &amp; PIN</h2>
+              <div class="stack" style="margin-top:10px;">
+                <label class="tiny">Change App PIN</label>
+                <div class="row">
+                  <input id="new-pin-input" type="password" inputmode="numeric" maxlength="8" class="input" style="flex:1;" placeholder="New PIN (4-8 digits)" />
+                  <button id="save-pin-btn" class="btn small primary">Save PIN</button>
+                </div>
+              </div>
+              <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+              <h3>Quick Exit Note</h3>
+              <p class="tiny" style="margin-top:4px;margin-bottom:12px;">
+                Quick Exit immediately locks the app and opens <code>https://weather.com</code> so pressing Back shows only the lock screen. Honest note: web pages cannot erase your browser history.
+              </p>
+              <h3>Wipe All Local Data</h3>
+              <p class="tiny" style="margin-top:4px;margin-bottom:10px;">
+                Deletes every entry, badge, Bulletin, and setting stored in this browser immediately.
+              </p>
+              <button id="wipe-all-btn" class="btn subtle">One-Tap Wipe All Data</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: GAP BACKFILL & EVENT MARKERS
+       ===================================================================== -->
+  <div id="gap-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Gap Backfill &amp; Event Markers</h2>
+        <button class="btn small subtle" data-close="gap-modal">Close</button>
+      </div>
+      <p id="gap-modal-range" class="muted" style="margin-bottom:12px;"></p>
+      <div class="stack">
+        <label class="tiny">Why were you away? (optional)</label>
+        <select id="gap-tag">
+          <option value="Skip">Skip</option>
+          <option value="Phone / Tech">Phone / Tech</option>
+          <option value="Life Event">Life Event</option>
+          <option value="Needed Space">Needed Space</option>
+          <option value="Hospital / Recovery">Hospital / Recovery</option>
+        </select>
+
+        <label class="tiny">Add Event Marker (e.g., "Dec 4 — Moved to a new place")</label>
+        <div class="row">
+          <input id="gap-marker-input" class="input" style="flex:1;" placeholder="Date — What happened" />
+          <button id="gap-add-marker-btn" class="btn small">Add Pin</button>
+        </div>
+        <div id="gap-markers-list"></div>
+
+        <label class="tiny">Backfilled Entry Note</label>
+        <textarea id="gap-note" rows="3" placeholder="Optional note for this stretch..."></textarea>
+
+        <div class="row" style="justify-content:space-between;margin-top:8px;">
+          <button id="gap-bulletin-btn" class="btn small">Create Gap Summary Bulletin</button>
+          <button id="gap-save-btn" class="btn primary">Save Backfilled Chapter</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: MANAGE / SWAP CIRCLE ROSTER
+       ===================================================================== -->
+  <div id="roster-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Manage Circle Roster</h2>
+        <button class="btn small subtle" data-close="roster-modal">Close</button>
+      </div>
+      <p class="tiny" style="margin-bottom:12px;">
+        Zero alerts are ever sent when you pause, swap, or remove someone. Solo mode works with zero people added.
+      </p>
+      <div class="item-card">
+        <strong style="font-size:0.88rem;">Everyone starts with zero access</strong>
+        <p class="tiny">Adding someone here only saves their name on this device. They can't see, edit, dispute, or close your Friction Points, and nothing tells them a topic exists.</p>
+      </div>
+      <div class="stack">
+        <h3>Trusted People (up to 4)</h3>
+        <div class="row">
+          <input id="add-trusted-input" class="input" style="flex:1;" placeholder="Name (no forced family labels)" />
+          <button id="add-trusted-btn" class="btn small primary">Add</button>
+        </div>
+        <div id="modal-trusted-list"></div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:8px 0;" />
+        <h3>Battle Buddy Swap</h3>
+        <p class="tiny">Primary takes precedence; backup stays quietly translucent behind it so neither person feels trapped or guilty.</p>
+        <div id="modal-buddy-controls" class="row"></div>
+        <div id="add-buddy-row" class="row">
+          <input id="add-buddy-input" class="input" style="flex:1;" placeholder="Battle Buddy name" />
+          <button id="add-buddy-btn" class="btn small primary">Add</button>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:8px 0;" />
+        <h3>Lead Therapist</h3>
+        <div class="row">
+          <input id="therapist-name-input" class="input" style="flex:1;" placeholder="Clinician name" />
+          <button id="save-therapist-btn" class="btn small">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: 988 CRISIS INFO
+       ===================================================================== -->
+  <div id="crisis-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Crisis Support (User-Initiated)</h2>
+        <button class="btn small subtle" data-close="crisis-modal">Close</button>
+      </div>
+      <p class="muted" style="margin-bottom:14px;">
+        This app never calls anyone or alerts anyone automatically. You choose if and when to reach out.
+      </p>
+      <div class="item-card">
+        <strong>988 Suicide &amp; Crisis Lifeline</strong>
+        <p class="tiny">Call or text <strong>988</strong> (Free, 24/7, confidential). Veterans: <strong>Press 1</strong> for the Veterans Crisis Line.</p>
+        <div class="row" style="margin-top:8px;">
+          <a href="tel:988" class="btn primary small" style="text-decoration:none;">Call 988</a>
+          <a href="sms:988" class="btn small" style="text-decoration:none;">Text 988</a>
+        </div>
+      </div>
+      <p class="tiny">Works completely in solo mode without any contacts saved in this app.</p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- =====================================================================
+       APPLICATION LOGIC (100% Local-First, Vanilla JS)
+       ===================================================================== -->
+  <script>
+    (function () {
+      const STORAGE_KEY = 'ecw_local_v1_state';
+      const DEFAULT_PIN = '1234';
+
+      function getDefaultDemoState() {
+        return {
+          pin: DEFAULT_PIN,
+          isDemo: true,
+          lastBackup: null,
+          backupReminder: false,
+          silencePref: 'soft',
+          boundaryMode: 'neutral',
+          roster: {
+            primaryBuddyId: 'b1',
+            buddies: [
+              { id: 'b1', name: 'Marcus (Vet)', initials: 'MV' },
+              { id: 'b2', name: 'Devon (Backup)', initials: 'DB' }
+            ],
+            therapist: { name: 'Dr. Elena Carter', active: true },
+            trusted: [
+              { id: 't1', name: 'Sam', paused: false },
+              { id: 't2', name: 'Jordan', paused: false }
+            ]
+          },
+          resetTools: [
+            '5-4-3-2-1 grounding',
+            'Hand / toe clench release',
+            'Visual box-breathing dot',
+            'Guided voice script (local text)',
+            'Quiet timer (no prompts)'
+          ],
+          chat: [
+            { role: 'bot', text: 'Welcome back—no rush to catch up on anything. Want to log what happened while you were away, or just start fresh today?' },
+            { role: 'pause', text: 'Silent pause · 4 min (neutral slate — breathing or grabbing water)' }
+          ],
+          gaps: [
+            {
+              id: 'g1',
+              label: 'Mon Dec 14 – Fri Dec 18',
+              type: 'gap',
+              tag: 'Skip',
+              note: '',
+              markers: []
+            },
+            {
+              id: 'g2',
+              label: 'Wed Dec 2 – Sun Dec 6',
+              type: 'backfilled',
+              tag: 'Life Event',
+              note: 'Phone broke on the 3rd, stayed offline to handle things.',
+              markers: ['Dec 4 — Moved to a new place', 'Dec 6 — Replacement phone set up']
+            }
+          ],
+          days: [
+            { label: 'Sat Dec 19', status: 'active', summary: 'Checked in · Calm evening' },
+            { label: 'Sun Dec 20', status: 'active', summary: 'Verified weekly summary' },
+            { label: 'Mon Dec 21', status: 'active', summary: 'Logged walk + grounding' },
+            { label: 'Tue Dec 22', status: 'active', summary: 'Paused after rough call' },
+            { label: 'Wed Dec 23', status: 'active', summary: '3 a.m. wake-up noted' },
+            { label: 'Thu Dec 24', status: 'active', summary: 'Outlet: fixing bike' },
+            { label: 'Fri Dec 25', status: 'active', summary: 'Quiet day, held steady' }
+          ],
+          sleepLogs: ['Dec 23 — 3 a.m. wake-up'],
+          friction: [
+            { id: 'f1', title: 'Freezing up in crowds', status: 'Active', note: 'Happened in grocery aisle' },
+            { id: 'f2', title: 'Spiraling after an unexpected text', status: 'Manageable', note: 'Used quiet timer before replying' },
+            { id: 'f3', title: 'Loud, unexpected noises', status: 'Active', note: 'Stepped outside for a minute' }
+          ],
+          outlets: [
+            { id: 'o1', title: 'Walking the dog', status: 'Active', help: 'Yes', note: 'Clears my head fast' },
+            { id: 'o2', title: 'Fixing something in the garage', status: 'On the Shelf', help: 'Some', note: 'Pick back up next week' },
+            { id: 'o3', title: 'Late-night doom-scrolling', status: 'Retired', help: 'No', note: 'Un-retire anytime if needed' }
+          ],
+          substance: {
+            type: 'Alcohol',
+            loggedDays: 18,
+            paused: false,
+            lastNote: 'Steady pace'
+          },
+          hold: [
+            { id: 'h1', text: 'Was exhausted at 2 a.m. — check tomorrow if I still stand by how frustrated I sounded.', date: 'Dec 25' }
+          ],
+          badges: [
+            { id: 'bd1', name: 'Active in Therapy · 1m', isPublic: false },
+            { id: 'bd2', name: 'Active in Therapy · 6m', isPublic: false },
+            { id: 'bd3', name: 'Active in Therapy · 1y', isPublic: false },
+            { id: 'bd4', name: 'Verified Weekly Check-ins', isPublic: false },
+            { id: 'bd5', name: 'Gap Backfill Complete', isPublic: false },
+            { id: 'bd6', name: 'Boundary Set (Local)', isPublic: false }
+          ],
+          bulletins: [
+            {
+              id: 'bul1',
+              date: 'Dec 20, 2026',
+              opening: 'Is it okay if we talk about this? How are you doing?',
+              body: 'Approved Badges: None shared yet (all Private).\nMajor Life Events: Dec 4 — Moved to a new place.\nSubstance Status: Alcohol — 18 logged days (Tracking).',
+              notes: [
+                { date: 'Dec 21, 2026', text: 'Clarified in session: crowd freeze hit hardest near loud registers, not parking lot.' }
+              ]
+            }
+          ]
+        };
+      }
+
+      function getEmptyState() {
+        const s = getDefaultDemoState();
+        s.isDemo = false;
+        s.chat = [{ role: 'bot', text: 'Quiet space ready. Type whenever you want—no rush.' }];
+        s.gaps = [];
+        s.days = [{ label: 'Today', status: 'active', summary: 'Started fresh' }];
+        s.sleepLogs = [];
+        s.friction = [];
+        s.outlets = [];
+        s.hold = [];
+        s.bulletins = [];
+        s.roster = { primaryBuddyId: null, buddies: [], therapist: { name: '', active: true }, trusted: [] };
+        s.substance = { type: 'Rather not say', loggedDays: 0, paused: false, lastNote: '' };
+        return s;
+      }
+
+      let state = loadState();
+      let currentTier = 'hour';
+      let activeGapId = null;
+      let sessionSeconds = 3600;
+      let sessionInterval = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return getDefaultDemoState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[s]));
+      }
+
+      // =====================================================================
+      // Lock Screen & Quick Exit
+      // =====================================================================
+      const lockScreen = document.getElementById('lock-screen');
+      const appEl = document.getElementById('app');
+
+      function lockApp() {
+        lockScreen.classList.remove('hidden');
+        appEl.classList.add('blurred');
+        appEl.inert = true;
+        document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+        document.getElementById('pin-input').value = '';
+        document.getElementById('pin-error').textContent = '';
+      }
+
+      function unlockApp() {
+        const entered = document.getElementById('pin-input').value.trim();
+        if (entered === state.pin) {
+          lockScreen.classList.add('hidden');
+          appEl.classList.remove('blurred');
+          appEl.inert = false;
+          renderAll();
+        } else {
+          document.getElementById('pin-error').textContent = 'PIN didn\'t match. Try again.';
+        }
+      }
+
+      document.getElementById('unlock-btn').addEventListener('click', unlockApp);
+      document.getElementById('pin-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') unlockApp();
+      });
+      document.getElementById('lock-now-btn').addEventListener('click', lockApp);
+      document.getElementById('quick-exit-btn').addEventListener('click', () => {
+        lockApp();
+        window.location.replace('https://weather.com');
+      });
+
+      // Crisis Modals
+      ['crisis-btn-lock', 'crisis-btn-top'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => openModal('crisis-modal'));
+      });
+
+      function openModal(id) { document.getElementById(id).classList.add('open'); }
+      function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+
+      // Demo Banner
+      document.getElementById('clear-demo-btn').addEventListener('click', () => {
+        state = getEmptyState();
+        saveState();
+        renderAll();
+        toast('Demo data cleared. Fresh local slate.');
+      });
+
+      // Navigation
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+          document.getElementById('view-' + btn.dataset.view).classList.add('active');
+        });
+      });
+
+      // =====================================================================
+      // Circle Roster (with Stacked Translucent Primary Battle Buddy)
+      // =====================================================================
+      function swapPrimaryBuddy() {
+        const current = state.roster.primaryBuddyId;
+        const other = state.roster.buddies.find(b => b.id !== current);
+        if (other) {
+          state.roster.primaryBuddyId = other.id;
+          saveState();
+          renderRoster();
+          toast('Swapped Primary Battle Buddy silently (no alert sent).');
+        }
+      }
+
+      document.getElementById('swap-buddy-link').addEventListener('click', swapPrimaryBuddy);
+      document.getElementById('manage-roster-btn').addEventListener('click', () => {
+        renderRosterModal();
+        openModal('roster-modal');
+      });
+
+      function renderRoster() {
+        const container = document.getElementById('buddy-stack-container');
+        const primary = state.roster.buddies.find(b => b.id === state.roster.primaryBuddyId) || state.roster.buddies[0];
+        const backup = primary && state.roster.buddies.find(b => b.id !== primary.id);
+        document.getElementById('swap-buddy-link').style.display = backup ? '' : 'none';
+
+        container.innerHTML = !primary ? `<div class="tiny">None added. Totally optional.</div>` : `
+          <div class="buddy-card primary">
+            <div class="circle-left">
+              <div class="avatar sage">${escapeHtml(primary.initials)}</div>
+              <div>
+                <div class="circle-name">${escapeHtml(primary.name)}</div>
+                <div class="circle-meta">Primary Battle Buddy</div>
+              </div>
+            </div>
+            <span class="pill sage" style="font-size:0.62rem;padding:2px 6px;">Primary</span>
+          </div>
+          ${backup ? `
+          <div class="buddy-card backup" id="backup-buddy-click" title="Tap to quietly swap into Primary slot">
+            <div class="circle-left">
+              <div class="avatar">${escapeHtml(backup.initials)}</div>
+              <div class="circle-name">${escapeHtml(backup.name)} (Backup)</div>
+            </div>
+          </div>` : ''}
+        `;
+        const backupEl = document.getElementById('backup-buddy-click');
+        if (backupEl) backupEl.addEventListener('click', swapPrimaryBuddy);
+
+        const tSlot = document.getElementById('therapist-slot');
+        const th = state.roster.therapist;
+        tSlot.innerHTML = `
+          <div class="circle-row">
+            <div class="circle-left">
+              <div class="avatar lead">CL</div>
+              <div>
+                <div class="circle-name">${escapeHtml(th.name || 'Not linked (solo)')}</div>
+                <div class="circle-meta">${th.active ? 'Clinical Lead · Approved only' : 'Paused silently'}</div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const trList = document.getElementById('trusted-list');
+        document.getElementById('trusted-count').textContent = `${state.roster.trusted.length}/4`;
+        if (state.roster.trusted.length === 0) {
+          trList.innerHTML = `<div class="tiny">Solo mode — zero contacts added.</div>`;
+        } else {
+          trList.innerHTML = state.roster.trusted.map(p => `
+            <div class="circle-row" style="opacity:${p.paused ? '0.5' : '1'};">
+              <div class="circle-left">
+                <div class="avatar">${escapeHtml(p.name.slice(0, 2).toUpperCase())}</div>
+                <div class="circle-name">${escapeHtml(p.name)}</div>
+              </div>
+              <span class="tiny">${p.paused ? 'Paused' : 'Private'}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      function renderRosterModal() {
+        const list = document.getElementById('modal-trusted-list');
+        list.innerHTML = state.roster.trusted.map(p => `
+          <div class="row" style="justify-content:space-between;background:var(--bg-base);padding:8px 10px;border-radius:8px;">
+            <span style="font-size:0.84rem;">${escapeHtml(p.name)} (${p.paused ? 'Paused' : 'Active'})</span>
+            <div class="row">
+              <button class="btn small subtle" onclick="window._toggleTrusted('${p.id}')">${p.paused ? 'Resume' : 'Pause'}</button>
+              <button class="btn small subtle" onclick="window._removeTrusted('${p.id}')">Remove</button>
+            </div>
+          </div>
+        `).join('');
+
+        document.getElementById('add-buddy-row').style.display = state.roster.buddies.length >= 2 ? 'none' : '';
+        const buddyControls = document.getElementById('modal-buddy-controls');
+        buddyControls.innerHTML = state.roster.buddies.map(b => `
+          <button class="btn small ${b.id === state.roster.primaryBuddyId ? 'primary' : 'subtle'}" onclick="window._setBuddy('${b.id}')">
+            ${escapeHtml(b.name)} ${b.id === state.roster.primaryBuddyId ? '(Primary)' : '→ Set Primary'}
+          </button>
+        `).join('');
+
+        document.getElementById('therapist-name-input').value = state.roster.therapist.name || '';
+      }
+
+      window._toggleTrusted = id => {
+        const p = state.roster.trusted.find(x => x.id === id);
+        if (p) p.paused = !p.paused;
+        saveState(); renderRoster(); renderRosterModal();
+      };
+      window._removeTrusted = id => {
+        state.roster.trusted = state.roster.trusted.filter(x => x.id !== id);
+        saveState(); renderRoster(); renderRosterModal();
+        toast('Removed silently (no alert sent).');
+      };
+      window._setBuddy = id => {
+        state.roster.primaryBuddyId = id;
+        saveState(); renderRoster(); renderRosterModal();
+        toast('Updated Primary Battle Buddy silently.');
+      };
+      document.getElementById('add-trusted-btn').addEventListener('click', () => {
+        if (state.roster.trusted.length >= 4) return toast('Max 4 Trusted People.');
+        const val = document.getElementById('add-trusted-input').value.trim();
+        if (!val) return;
+        state.roster.trusted.push({ id: 't' + Date.now(), name: val, paused: false });
+        document.getElementById('add-trusted-input').value = '';
+        saveState(); renderRoster(); renderRosterModal();
+      });
+      document.getElementById('add-buddy-btn').addEventListener('click', () => {
+        const inp = document.getElementById('add-buddy-input');
+        const name = inp.value.trim();
+        if (!name || state.roster.buddies.length >= 2) return;
+        const id = 'b' + Date.now();
+        state.roster.buddies.push({ id, name, initials: name.slice(0, 2).toUpperCase() });
+        if (!state.roster.primaryBuddyId) state.roster.primaryBuddyId = id;
+        inp.value = '';
+        saveState(); renderRoster(); renderRosterModal();
+      });
+      document.getElementById('save-therapist-btn').addEventListener('click', () => {
+        state.roster.therapist.name = document.getElementById('therapist-name-input').value.trim();
+        saveState(); renderRoster();
+        toast('Lead Therapist updated locally.');
+      });
+
+      // =====================================================================
+      // 5-Tier Timeline & 60-Min Session
+      // =====================================================================
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentTier = btn.dataset.tier;
+          if (currentTier === 'hour') {
+            document.getElementById('tier-hour').style.display = 'block';
+            document.getElementById('tier-overview').style.display = 'none';
+          } else {
+            document.getElementById('tier-hour').style.display = 'none';
+            document.getElementById('tier-overview').style.display = 'block';
+            renderTimelineOverview();
+          }
+        });
+      });
+
+      function renderTimelineOverview() {
+        const titleMap = { day: 'Day View', week: 'Week View', month: 'Month View', year: 'Year View' };
+        document.getElementById('overview-title').textContent = titleMap[currentTier] || 'Timeline View';
+        const strip = document.getElementById('timeline-strip');
+
+        const gapHtml = state.gaps.map(g => `
+          <div class="day-tile ${g.type === 'backfilled' ? 'backfilled' : 'gap-tile'}" onclick="window._openGap('${g.id}')">
+            <span class="pill ${g.type === 'backfilled' ? 'blue' : 'slate'}">${g.type === 'backfilled' ? 'Backfilled' : 'No entries'}</span>
+            <strong>${escapeHtml(g.label)}</strong>
+            <span class="tiny">${g.type === 'backfilled' ? escapeHtml(g.tag) + ' · ' + g.markers.length + ' pin(s)' : 'Welcome back · tap to fill'}</span>
+          </div>
+        `).join('');
+
+        const daysHtml = state.days.map(d => `
+          <div class="day-tile active-entry">
+            <span class="pill sage">Logged</span>
+            <strong>${escapeHtml(d.label)}</strong>
+            <span class="tiny">${escapeHtml(d.summary)}</span>
+          </div>
+        `).join('');
+
+        strip.innerHTML = gapHtml + daysHtml;
+        document.getElementById('sleep-log-output').textContent = state.sleepLogs.length
+          ? 'Logged: ' + state.sleepLogs.join(' · ')
+          : 'No sleep tags logged yet.';
+      }
+
+      document.querySelectorAll('[data-sleep]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sleepLogs.push('Today — ' + btn.dataset.sleep);
+          saveState();
+          renderTimelineOverview();
+          toast('Sleep tag logged locally.');
+        });
+      });
+
+      // Gap Backfill Modal
+      window._openGap = id => {
+        activeGapId = id;
+        const g = state.gaps.find(x => x.id === id);
+        if (!g) return;
+        document.getElementById('gap-modal-range').textContent = `${g.label} (${g.type === 'backfilled' ? 'Backfilled Chapter' : 'No entries — neutral slate'})`;
+        document.getElementById('gap-tag').value = g.tag || 'Skip';
+        document.getElementById('gap-note').value = g.note || '';
+        renderGapMarkers(g);
+        openModal('gap-modal');
+      };
+
+      function renderGapMarkers(g) {
+        const el = document.getElementById('gap-markers-list');
+        if (!g.markers.length) {
+          el.innerHTML = `<div class="tiny">No Event Markers pinned yet.</div>`;
+        } else {
+          el.innerHTML = g.markers.map((m, i) => `
+            <div class="row" style="justify-content:space-between;background:var(--bg-base);padding:6px 10px;border-radius:8px;margin-top:4px;">
+              <span style="font-size:0.82rem;">📍 ${escapeHtml(m)}</span>
+              <button class="btn small subtle" onclick="window._delMarker(${i})">×</button>
+            </div>
+          `).join('');
+        }
+      }
+
+      window._delMarker = idx => {
+        const g = state.gaps.find(x => x.id === activeGapId);
+        if (!g) return;
+        g.markers.splice(idx, 1);
+        saveState();
+        renderGapMarkers(g);
+      };
+
+      document.getElementById('gap-add-marker-btn').addEventListener('click', () => {
+        const g = state.gaps.find(x => x.id === activeGapId);
+        const val = document.getElementById('gap-marker-input').value.trim();
+        if (!g || !val) return;
+        g.markers.push(val);
+        document.getElementById('gap-marker-input').value = '';
+        saveState();
+        renderGapMarkers(g);
+      });
+
+      document.getElementById('gap-save-btn').addEventListener('click', () => {
+        const g = state.gaps.find(x => x.id === activeGapId);
+        if (!g) return;
+        g.tag = document.getElementById('gap-tag').value;
+        g.note = document.getElementById('gap-note').value.trim();
+        g.type = 'backfilled';
+        saveState();
+        renderTimelineOverview();
+        closeModal('gap-modal');
+        toast('Saved as Backfilled Chapter.');
+      });
+
+      document.getElementById('gap-bulletin-btn').addEventListener('click', () => {
+        const g = state.gaps.find(x => x.id === activeGapId);
+        if (!g) return;
+        const text = `Gap Summary (${g.label})\nContext: ${g.tag}\nEvent Markers: ${g.markers.join('; ') || 'None'}\nNote: ${g.note || '—'}`;
+        state.bulletins.unshift({
+          id: 'bul' + Date.now(),
+          date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          opening: 'Is it okay if we talk about this? How are you doing?',
+          body: text,
+          notes: []
+        });
+        saveState();
+        renderBulletins();
+        closeModal('gap-modal');
+        toast('Gap Summary Bulletin created.');
+      });
+
+      // Session Timer & Scripted Bot
+      function updateTimerDisplay() {
+        const m = String(Math.floor(sessionSeconds / 60)).padStart(2, '0');
+        const s = String(sessionSeconds % 60).padStart(2, '0');
+        document.getElementById('session-timer').textContent = `${m}:${s}`;
+      }
+      document.getElementById('toggle-session-btn').addEventListener('click', function () {
+        if (sessionInterval) {
+          clearInterval(sessionInterval);
+          sessionInterval = null;
+          this.textContent = 'Start';
+        } else {
+          sessionInterval = setInterval(() => {
+            if (sessionSeconds > 0) { sessionSeconds--; updateTimerDisplay(); }
+          }, 1000);
+          this.textContent = 'Pause';
+        }
+      });
+
+      document.getElementById('silence-pref').value = state.silencePref;
+      document.getElementById('silence-pref').addEventListener('change', e => {
+        state.silencePref = e.target.value;
+        saveState();
+      });
+
+      document.getElementById('simulate-pause-btn').addEventListener('click', () => {
+        state.chat.push({ role: 'pause', text: 'Silent pause logged (neutral slate — no alert)' });
+        if (state.silencePref === 'soft') {
+          state.chat.push({ role: 'bot', text: "I'm still here, no rush." });
+        }
+        saveState(); renderChat();
+      });
+
+      function renderChat() {
+        const log = document.getElementById('chat-log');
+        log.innerHTML = state.chat.map(m => `<div class="msg ${m.role}">${escapeHtml(m.text)}</div>`).join('');
+        log.scrollTop = log.scrollHeight;
+      }
+
+      // Keyword matching only: it will miss things. The 988 button stays visible at all times.
+      const CRISIS = /\b(suicid\w*|kill(ing)? (myself|me)|end(ing)? (it all|it|my life|everything)|(want|wanna|going|ready) (to )?die|wish i (was|were) dead|better off (dead|without me)|(don'?t|do not) (want to|wanna) (be here|be alive|live|wake up|exist)|no (point|reason) (in |to )?(living|live|going on)|can'?t (go on|do this anymore|take (it|this) anymore)|hurt(ing)? myself|self[- ]?harm\w*)\b/;
+      const LOSS = /\b(died|passed away|funeral|lost my (dad|father|mom|mother|brother|sister|son|daughter|wife|husband|partner|friend|buddy|grandma|grandpa|dog|cat|baby))\b/;
+      const DISMISSED = /\b(gaslight\w*|dismissed me|brushed me off|didn'?t believe me)\b/;
+
+      function scriptedReply(text) {
+        const low = text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+        if (CRISIS.test(low)) {
+          return "I'm glad you said that here. I'm only a script, so I can't help the way a person can. Are you thinking about ending your life? You can call or text 988 right now, any hour. If you're a veteran, call and press 1. If you're in immediate danger, call 911. This app doesn't alert anyone, so please reach out to 988 or someone you trust.";
+        }
+        if (LOSS.test(low)) {
+          return "I'm sorry for your loss. You can pin this date as an Event Marker whenever you want, or just sit here for a bit.";
+        }
+        if (DISMISSED.test(low)) {
+          return "Being dismissed like that hurts. You can keep going, or leave it here for now.";
+        }
+        return "Heard. No rushing. You can keep going, or park this in Hold for Review.";
+      }
+
+      document.getElementById('chat-send-btn').addEventListener('click', () => {
+        const input = document.getElementById('chat-input');
+        const val = input.value.trim();
+        if (!val) return;
+        state.chat.push({ role: 'user', text: val });
+        state.chat.push({ role: 'bot', text: scriptedReply(val) });
+        input.value = '';
+        saveState(); renderChat();
+      });
+      document.getElementById('chat-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') document.getElementById('chat-send-btn').click();
+      });
+
+      document.getElementById('park-hold-btn').addEventListener('click', () => {
+        const val = document.getElementById('chat-input').value.trim();
+        const text = val || 'Parked rough draft from 60-min session';
+        state.hold.unshift({ id: 'h' + Date.now(), text, date: 'Today' });
+        document.getElementById('chat-input').value = '';
+        saveState(); renderHold();
+        toast('Parked in Hold for Review.');
+      });
+
+      // Reset Tools Reordering & Breathing Dot
+      function renderResetTools() {
+        const list = document.getElementById('reset-tools-list');
+        list.innerHTML = state.resetTools.map((t, i) => `
+          <div class="tool-item">
+            <span>${i + 1}. ${escapeHtml(t)}</span>
+            <div class="row" style="gap:4px;">
+              <button class="btn small subtle" style="padding:2px 7px;" onclick="window._moveTool(${i}, -1)">↑</button>
+              <button class="btn small subtle" style="padding:2px 7px;" onclick="window._moveTool(${i}, 1)">↓</button>
+            </div>
+          </div>
+        `).join('');
+      }
+      window._moveTool = (idx, dir) => {
+        const ni = idx + dir;
+        if (ni < 0 || ni >= state.resetTools.length) return;
+        const tmp = state.resetTools[idx];
+        state.resetTools[idx] = state.resetTools[ni];
+        state.resetTools[ni] = tmp;
+        saveState(); renderResetTools();
+      };
+
+      let breathing = false;
+      document.getElementById('breath-toggle-btn').addEventListener('click', function () {
+        breathing = !breathing;
+        document.getElementById('breath-dot').classList.toggle('running', breathing);
+        document.getElementById('breath-label').textContent = breathing
+          ? 'Active · Follow the dot at your own pace'
+          : 'Stopped · 4s in · 4s hold · 4s out · 4s hold';
+        this.textContent = breathing ? 'Stop' : 'Start';
+      });
+
+      // =====================================================================
+      // Friction Points, Outlets & Substance Logging
+      // =====================================================================
+      document.getElementById('boundary-wording').value = state.boundaryMode;
+      document.getElementById('boundary-wording').addEventListener('change', e => {
+        state.boundaryMode = e.target.value;
+        saveState();
+        toast('Boundary wording updated.');
+      });
+
+      function renderFriction() {
+        const el = document.getElementById('friction-list');
+        if (!state.friction.length) {
+          el.innerHTML = `<div class="tiny">No Friction Points logged yet.</div>`;
+          return;
+        }
+        el.innerHTML = state.friction.map(f => `
+          <div class="item-card">
+            <div class="item-top">
+              <strong style="font-size:0.88rem;">${escapeHtml(f.title)}</strong>
+              <span class="pill ${f.status === 'Cleared' ? 'sage' : 'slate'}">${escapeHtml(f.status)}</span>
+            </div>
+            <div class="row">
+              ${f.status !== 'Active' ? `<button class="btn small subtle" onclick="window._setFriction('${f.id}','Active')">${f.status === 'Cleared' ? 'Reopen' : 'Active'}</button>` : ''}
+              ${f.status !== 'Manageable' ? `<button class="btn small subtle" onclick="window._setFriction('${f.id}','Manageable')">Manageable</button>` : ''}
+              ${f.status !== 'Cleared' ? `<button class="btn small subtle" onclick="window._setFriction('${f.id}','Cleared')">Cleared</button>` : ''}
+            </div>
+          </div>
+        `).join('');
+      }
+      window._setFriction = (id, status) => {
+        const f = state.friction.find(x => x.id === id);
+        if (f) f.status = status;
+        saveState(); renderFriction();
+      };
+      document.getElementById('add-friction-btn').addEventListener('click', () => {
+        const val = document.getElementById('new-friction-input').value.trim();
+        if (!val) return;
+        state.friction.unshift({ id: 'f' + Date.now(), title: val, status: 'Active', note: '' });
+        document.getElementById('new-friction-input').value = '';
+        saveState(); renderFriction();
+      });
+
+      function renderOutlets() {
+        const el = document.getElementById('outlets-list');
+        if (!state.outlets.length) {
+          el.innerHTML = `<div class="tiny">No Outlets logged yet.</div>`;
+          return;
+        }
+        el.innerHTML = state.outlets.map(o => `
+          <div class="item-card">
+            <div class="item-top">
+              <strong style="font-size:0.88rem;">${escapeHtml(o.title)}</strong>
+              <span class="pill ${o.status === 'Active' ? 'sage' : 'slate'}">${escapeHtml(o.status)}</span>
+            </div>
+            <div class="tiny">Did it help? <strong>${escapeHtml(o.help)}</strong></div>
+            <div class="row">
+              <button class="btn small subtle" onclick="window._rateOutlet('${o.id}','Yes')">Yes</button>
+              <button class="btn small subtle" onclick="window._rateOutlet('${o.id}','Some')">Some</button>
+              <button class="btn small subtle" onclick="window._rateOutlet('${o.id}','No')">No</button>
+              ${o.status === 'Retired'
+                ? `<button class="btn small" onclick="window._setOutletStatus('${o.id}','Active')">Un-Retire</button>`
+                : `<button class="btn small subtle" onclick="window._setOutletStatus('${o.id}','On the Shelf')">Shelf</button>
+                   <button class="btn small subtle" onclick="window._setOutletStatus('${o.id}','Retired')">Retire</button>`}
+            </div>
+          </div>
+        `).join('');
+      }
+      window._rateOutlet = (id, help) => {
+        const o = state.outlets.find(x => x.id === id);
+        if (o) o.help = help;
+        saveState(); renderOutlets();
+      };
+      window._setOutletStatus = (id, status) => {
+        const o = state.outlets.find(x => x.id === id);
+        if (o) o.status = status;
+        saveState(); renderOutlets();
+      };
+      document.getElementById('add-outlet-btn').addEventListener('click', () => {
+        const val = document.getElementById('new-outlet-input').value.trim();
+        if (!val) return;
+        state.outlets.unshift({ id: 'o' + Date.now(), title: val, status: 'Active', help: '—', note: '' });
+        document.getElementById('new-outlet-input').value = '';
+        saveState(); renderOutlets();
+      });
+
+      function renderSubstance() {
+        const sub = state.substance;
+        document.getElementById('substance-type').value = sub.type;
+        const pill = document.getElementById('substance-status-pill');
+        pill.textContent = sub.paused ? 'Paused' : 'Tracking';
+        pill.className = 'pill ' + (sub.paused ? 'slate' : 'sage');
+
+        document.getElementById('substance-banner').innerHTML = `
+          <div class="item-top">
+            <strong>${escapeHtml(sub.type)} · ${sub.loggedDays} logged day(s) kept on the board</strong>
+            <span class="pill slate">${sub.paused ? 'Paused. Ready when you are.' : 'Active'}</span>
+          </div>
+        `;
+      }
+      document.getElementById('substance-type').addEventListener('change', e => {
+        state.substance.type = e.target.value; saveState(); renderSubstance();
+      });
+      document.getElementById('log-substance-day-btn').addEventListener('click', () => {
+        state.substance.loggedDays++; state.substance.paused = false;
+        saveState(); renderSubstance(); toast('Day logged.');
+      });
+      document.getElementById('pause-substance-btn').addEventListener('click', () => {
+        state.substance.paused = true; saveState(); renderSubstance();
+        toast('Paused. Ready when you are.');
+      });
+      document.getElementById('resume-substance-btn').addEventListener('click', () => {
+        state.substance.paused = false; saveState(); renderSubstance();
+      });
+
+      // =====================================================================
+      // Hold for Review Queue
+      // =====================================================================
+      function renderHold() {
+        document.getElementById('hold-count').textContent = state.hold.length;
+        const el = document.getElementById('hold-list');
+        if (!state.hold.length) {
+          el.innerHTML = `<div class="tiny">Hold queue is clear.</div>`;
+          return;
+        }
+        el.innerHTML = state.hold.map(h => `
+          <div class="item-card">
+            <div class="item-top">
+              <span class="tiny">${escapeHtml(h.date)} · Parked in Hold</span>
+              <div class="row">
+                <button class="btn small primary" onclick="window._verifyHold('${h.id}')">Verify</button>
+                <button class="btn small subtle" onclick="window._deleteHold('${h.id}')">Delete</button>
+              </div>
+            </div>
+            <p style="font-size:0.86rem;">${escapeHtml(h.text)}</p>
+          </div>
+        `).join('');
+      }
+      window._verifyHold = id => {
+        const h = state.hold.find(x => x.id === id);
+        if (h) {
+          state.days.unshift({ label: h.date, status: 'active', summary: h.text.slice(0, 48) });
+          state.hold = state.hold.filter(x => x.id !== id);
+        }
+        saveState(); renderHold();
+        toast('Verified and moved to Timeline.');
+      };
+      window._deleteHold = id => {
+        state.hold = state.hold.filter(x => x.id !== id);
+        saveState(); renderHold();
+      };
+      document.getElementById('hold-add-btn').addEventListener('click', () => {
+        const val = document.getElementById('hold-new-input').value.trim();
+        if (!val) return;
+        state.hold.unshift({ id: 'h' + Date.now(), text: val, date: 'Today' });
+        document.getElementById('hold-new-input').value = '';
+        saveState(); renderHold();
+      });
+
+      // =====================================================================
+      // Badges & Immutable Therapist Bulletins
+      // =====================================================================
+      function renderBadges() {
+        const el = document.getElementById('badges-grid');
+        el.innerHTML = state.badges.map(b => `
+          <div class="item-card" style="margin-bottom:0;">
+            <strong style="font-size:0.84rem;">${escapeHtml(b.name)}</strong>
+            <div class="row" style="justify-content:space-between;margin-top:4px;">
+              <span class="pill ${b.isPublic ? 'sage' : 'slate'}">${b.isPublic ? 'Public' : 'Private'}</span>
+              <button class="btn small subtle" onclick="window._toggleBadge('${b.id}')">Toggle</button>
+            </div>
+          </div>
+        `).join('');
+      }
+      window._toggleBadge = id => {
+        const b = state.badges.find(x => x.id === id);
+        if (b) b.isPublic = !b.isPublic;
+        saveState(); renderBadges();
+      };
+
+      function renderBulletins() {
+        const el = document.getElementById('bulletins-list');
+        if (!state.bulletins.length) {
+          el.innerHTML = `<div class="tiny">No Bulletins created yet.</div>`;
+          return;
+        }
+        el.innerHTML = state.bulletins.map(bul => `
+          <div class="item-card">
+            <div class="item-top">
+              <strong>Snapshot · ${escapeHtml(bul.date)}</strong>
+              <span class="pill blue">Immutable</span>
+            </div>
+            <div class="tiny" style="font-style:italic;">"${escapeHtml(bul.opening)}"</div>
+            <pre style="white-space:pre-wrap;font-family:inherit;font-size:0.83rem;color:var(--text-primary);background:var(--bg-surface);padding:10px;border-radius:8px;border:1px solid var(--border);">${escapeHtml(bul.body)}</pre>
+            ${bul.notes.map(n => `
+              <div class="tiny" style="padding-left:10px;border-left:2px solid var(--accent-blue);">
+                <strong>Post-Session Note (${escapeHtml(n.date)}):</strong> ${escapeHtml(n.text)}
+              </div>
+            `).join('')}
+            <div class="row" style="margin-top:4px;">
+              <input id="note-input-${bul.id}" class="input" style="flex:1;" placeholder="Add dated Post-Session Note (auto-feeds next Bulletin)..." />
+              <button class="btn small" onclick="window._addPostNote('${bul.id}')">Add Note</button>
+            </div>
+          </div>
+        `).join('');
+      }
+      window._addPostNote = id => {
+        const bul = state.bulletins.find(x => x.id === id);
+        const inp = document.getElementById('note-input-' + id);
+        const val = inp ? inp.value.trim() : '';
+        if (!bul || !val) return;
+        bul.notes.push({
+          date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          text: val
+        });
+        saveState(); renderBulletins();
+        toast('Post-Session Note attached.');
+      };
+
+      document.getElementById('create-bulletin-btn').addEventListener('click', () => {
+        const pubBadges = state.badges.filter(b => b.isPublic).map(b => b.name).join(', ') || 'None shared (all Private)';
+        const prevNotes = state.bulletins.flatMap(b => b.notes.map(n => `${n.date}: ${n.text}`));
+        const markers = state.gaps.flatMap(g => g.markers);
+        const body = [
+          `Approved Badges: ${pubBadges}`,
+          `Substance Status: ${state.substance.type} — ${state.substance.loggedDays} day(s) (${state.substance.paused ? 'Paused. Ready when you are.' : 'Tracking'})`,
+          `Event Markers: ${markers.join('; ') || 'None'}`,
+          prevNotes.length ? `Carried-Forward Post-Session Notes:\n- ${prevNotes.join('\n- ')}` : 'Post-Session Notes: None'
+        ].join('\n');
+
+        state.bulletins.unshift({
+          id: 'bul' + Date.now(),
+          date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          opening: 'Is it okay if we talk about this? How are you doing?',
+          body,
+          notes: []
+        });
+        saveState(); renderBulletins();
+        toast('New immutable Bulletin snapshot created.');
+      });
+
+      // =====================================================================
+      // Settings: Encrypted Local Backup / Restore (Web Crypto PBKDF2 + AES-GCM)
+      // =====================================================================
+      async function deriveKey(password, salt) {
+        const enc = new TextEncoder();
+        const keyMat = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+          keyMat,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      }
+
+      document.getElementById('export-backup-btn').addEventListener('click', async () => {
+        const pw = document.getElementById('backup-password').value;
+        if (!pw) return toast('Enter a backup password first.');
+        try {
+          const salt = crypto.getRandomValues(new Uint8Array(16));
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const key = await deriveKey(pw, salt);
+          const encoded = new TextEncoder().encode(JSON.stringify(state));
+          const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
+
+          const payload = {
+            format: 'ecw-encrypted-v1',
+            salt: Array.from(salt),
+            iv: Array.from(iv),
+            data: Array.from(new Uint8Array(cipher))
+          };
+          const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+          const d = new Date().toISOString().slice(0, 10);
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `backup-${d}.json`;
+          a.click();
+
+          state.lastBackup = new Date().toLocaleDateString();
+          saveState();
+          document.getElementById('last-backup-label').textContent = state.lastBackup;
+          toast(`Exported encrypted backup-${d}.json`);
+        } catch (err) {
+          toast('Export failed in this browser context.');
+        }
+      });
+
+      document.getElementById('restore-backup-btn').addEventListener('click', async () => {
+        const file = document.getElementById('restore-file').files[0];
+        const pw = document.getElementById('restore-password').value;
+        if (!file || !pw) return toast('Select a backup file and enter its password.');
+        try {
+          const raw = JSON.parse(await file.text());
+          const salt = new Uint8Array(raw.salt);
+          const iv = new Uint8Array(raw.iv);
+          const cipher = new Uint8Array(raw.data);
+          const key = await deriveKey(pw, salt);
+          const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
+          state = JSON.parse(new TextDecoder().decode(decrypted));
+          saveState();
+          renderAll();
+          toast('Backup restored successfully.');
+        } catch (err) {
+          toast('Wrong password or invalid backup file.');
+        }
+      });
+
+      document.getElementById('backup-reminder-toggle').checked = state.backupReminder;
+      document.getElementById('backup-reminder-toggle').addEventListener('change', e => {
+        state.backupReminder = e.target.checked; saveState();
+      });
+
+      document.getElementById('save-pin-btn').addEventListener('click', () => {
+        const np = document.getElementById('new-pin-input').value.trim();
+        if (np.length < 4) return toast('PIN must be 4–8 digits.');
+        state.pin = np; saveState();
+        document.getElementById('new-pin-input').value = '';
+        toast('App PIN updated.');
+      });
+
+      document.getElementById('wipe-all-btn').addEventListener('click', () => {
+        if (confirm('Wipe all local ECW data from this browser? This cannot be undone.')) {
+          localStorage.removeItem(STORAGE_KEY);
+          state = getEmptyState();
+          saveState(); // so sample data does not come back on reload
+          renderAll();
+          lockApp();
+          toast('All local data wiped.');
+        }
+      });
+
+      // =====================================================================
+      // Render All
+      // =====================================================================
+      function renderAll() {
+        document.getElementById('demo-banner').classList.toggle('hidden', !state.isDemo);
+        document.getElementById('last-backup-label').textContent = state.lastBackup || 'Never';
+        renderRoster();
+        renderChat();
+        renderResetTools();
+        renderTimelineOverview();
+        renderFriction();
+        renderOutlets();
+        renderSubstance();
+        renderHold();
+        renderBadges();
+        renderBulletins();
+      }
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
