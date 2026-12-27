@@ -192,6 +192,7 @@
       font-size: 0.82rem;
     }
     .crisis-bar span { color: var(--text-secondary); }
+    .btn:disabled { opacity: 0.45; cursor: default; }
     .pin-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 8px; }
     .pin-error { font-size: 0.78rem; color: #cbd5e1; margin-top: 6px; min-height: 18px; }
 
@@ -433,35 +434,35 @@
     }
     .tab-btn.active { background: var(--bg-surface); color: var(--text-primary); }
 
-    .strip-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
-      gap: 10px;
-      margin-top: 12px;
+    /* Day / Week / Month / Year */
+    .period-nav { display: flex; align-items: center; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+    .period-nav strong { flex: 1; font-size: 0.95rem; min-width: 150px; }
+    .period-nav .btn:disabled { opacity: 0.35; cursor: default; }
+    .cell {
+      font: inherit; color: var(--text-primary); text-align: left; cursor: pointer;
+      background: transparent; border: 1px solid var(--border-soft); border-radius: var(--radius-sm);
     }
-    .day-tile {
-      border-radius: var(--radius-sm);
-      padding: 12px;
-      border: 1px solid var(--border);
-      background: var(--bg-base);
-      font-size: 0.78rem;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .day-tile.active-entry { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.06); }
-    .day-tile.gap-tile {
-      background: var(--slate-gap-bg);
-      border-style: dashed;
-      border-color: var(--slate-gap);
-      cursor: pointer;
-    }
-    .day-tile.gap-tile:hover { border-color: var(--text-secondary); }
-    .day-tile.backfilled {
-      background: rgba(56, 189, 248, 0.08);
-      border-color: rgba(56, 189, 248, 0.45);
-      cursor: pointer;
-    }
+    .cell:hover:not(:disabled) { border-color: var(--text-secondary); }
+    .cell:disabled { cursor: default; opacity: 0.45; }
+    .cell.logged { background: rgba(52, 211, 153, 0.10); border-color: rgba(52, 211, 153, 0.45); }
+    .cell.filled { background: rgba(56, 189, 248, 0.10); border-color: rgba(56, 189, 248, 0.45); }
+    .cell.quiet { background: var(--slate-gap-bg); border: 1px dashed var(--slate-gap); }
+    .cell.today { box-shadow: 0 0 0 2px var(--text-secondary); }
+    .week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+    .week-grid .cell { min-height: 128px; padding: 10px; font-size: 0.78rem; display: flex; flex-direction: column; gap: 5px; overflow-wrap: anywhere; }
+    .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .month-grid .dow { text-align: center; font-size: 0.72rem; color: var(--text-secondary); }
+    .month-grid .cell { min-height: 54px; padding: 6px 8px; font-size: 0.8rem; }
+    .year-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .year-grid .cell { padding: 10px; font-size: 0.8rem; display: flex; flex-direction: column; justify-content: flex-start; }
+    .mini { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin: 8px 0; }
+    .mini i { aspect-ratio: 1; border-radius: 3px; background: var(--bg-base); }
+    .mini i.logged { background: var(--sage-dim); }
+    .mini i.filled { background: var(--accent-blue); }
+    .mini i.quiet { background: var(--slate-gap); }
+    .mini i.pad { background: transparent; }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: 0.76rem; color: var(--text-secondary); }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
 
     .hour-bar {
       display: flex;
@@ -472,6 +473,7 @@
       background: var(--bg-base);
       margin: 12px 0 8px;
     }
+    .hour-bar > div { flex: none; }
     .seg-active { background: var(--sage-dim); }
     .seg-pause { background: var(--slate-gap); }
 
@@ -631,6 +633,10 @@
       .nav-list { order: 1; flex-direction: row; flex-wrap: wrap; padding: 10px 14px 0; }
       .nav-btn { width: auto; padding: 8px 10px; font-size: 0.8rem; border-color: var(--border); }
       .main { order: 2; }
+      .week-grid { grid-template-columns: 1fr; }
+      .week-grid .cell { min-height: 0; }
+      .month-grid { gap: 4px; }
+      .month-grid .cell { min-height: 44px; padding: 4px 5px; }
       .roster-box { order: 3; margin: 0 14px 40px; }
       .grid-2, .grid-3, .covenant-grid { grid-template-columns: 1fr; }
       .main { padding: 16px 14px 50px; }
@@ -794,7 +800,7 @@
               <div class="card">
                 <div class="item-top" style="margin-bottom:8px;">
                   <h2>60-Min Wall-Clock Session</h2>
-                  <span id="session-timer" class="pill sage">60:00</span>
+                  <span id="session-timer" class="pill slate">60:00</span>
                 </div>
                 <p class="tiny" style="margin-bottom:8px;">Silence preference during pauses:</p>
                 <div class="row" style="margin-bottom:10px;">
@@ -803,19 +809,15 @@
                     <option value="soft">One soft check-in: "I'm still here, no rush."</option>
                   </select>
                   <button id="toggle-session-btn" class="btn small primary">Start</button>
-                  <button id="simulate-pause-btn" class="btn small subtle">Log Pause</button>
+                  <button id="simulate-pause-btn" class="btn small subtle">Pause</button>
                 </div>
 
-                <div class="hour-bar" title="Sage = active, Slate = silent pause">
-                  <div class="seg-active" style="width:45%"></div>
-                  <div class="seg-pause" style="width:15%"></div>
-                  <div class="seg-active" style="width:25%"></div>
-                  <div class="seg-pause" style="width:15%"></div>
+                <div id="hour-bar" class="hour-bar" role="img" aria-label="Session has not started"></div>
+                <div class="row tiny" style="justify-content:space-between;margin-bottom:4px;">
+                  <span>Green: writing</span>
+                  <span>Slate: quiet time</span>
                 </div>
-                <div class="row tiny" style="justify-content:space-between;margin-bottom:12px;">
-                  <span>Sage: Active check-in</span>
-                  <span>Slate: Neutral pause (breathing / water)</span>
-                </div>
+                <p id="session-note" class="tiny" style="margin-bottom:12px;"></p>
 
                 <div id="chat-log" class="chat-log"></div>
                 <div class="row">
@@ -850,11 +852,22 @@
               <div class="item-top">
                 <div>
                   <h2 id="overview-title">Week View</h2>
-                  <p id="overview-sub" class="muted">Tap any neutral-slate gap to backfill entries or pin Event Markers.</p>
+                  <p id="overview-sub" class="muted"></p>
                 </div>
-                <span class="pill slate">Neutral Slate = No entries</span>
               </div>
-              <div id="timeline-strip" class="strip-grid"></div>
+              <div class="period-nav">
+                <button id="period-prev" class="btn small subtle" aria-label="Earlier">←</button>
+                <strong id="period-label" aria-live="polite"></strong>
+                <button id="period-today" class="btn small subtle">Today</button>
+                <button id="period-next" class="btn small subtle" aria-label="Later">→</button>
+              </div>
+              <div id="timeline-strip"></div>
+              <div id="timeline-legend" class="legend">
+                <span><i style="background:var(--sage-dim)"></i>Logged</span>
+                <span><i style="background:var(--accent-blue)"></i>Filled in later</span>
+                <span><i style="background:var(--slate-gap)"></i>No entries, and that's okay</span>
+                <span>📍 Event Marker</span>
+              </div>
             </div>
 
             <div class="card">
@@ -1166,7 +1179,54 @@
       const STORAGE_KEY = 'ecw_local_v1_state';
       const DEFAULT_PIN = '1234';
 
+      // ---- Dates: everything is stored as local YYYY-MM-DD ----
+      const pad2 = n => String(n).padStart(2, '0');
+      const iso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      const toDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+      const addDays = (k, n) => { const d = toDate(k); d.setDate(d.getDate() + n); return iso(d); };
+      const todayKey = () => iso(new Date());
+      const fmt = (k, o) => toDate(k).toLocaleDateString('en-US', o);
+      const shortDay = k => fmt(k, { month: 'short', day: 'numeric' });
+      const longDay = k => fmt(k, { weekday: 'short', month: 'short', day: 'numeric' });
+      const fullDay = k => fmt(k, { month: 'short', day: 'numeric', year: 'numeric' });
+      const isKey = k => /^\d{4}-\d{2}-\d{2}$/.test(k || '');
+      const gapLabel = g => g.start === g.end ? longDay(g.start) : `${longDay(g.start)} – ${longDay(g.end)}`;
+
+      // Reads "Dec 4", "Sat Dec 19" or "Today" as the most recent matching date (or the first one on/after `from`).
+      function parseDay(text, from) {
+        if (/^today/i.test(text || '')) return todayKey();
+        const m = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})\b/i.exec(text || '');
+        if (!m) return null;
+        const mon = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[1].toLowerCase()) / 3;
+        let y = from ? toDate(from).getFullYear() : new Date().getFullYear();
+        let k = iso(new Date(y, mon, +m[2]));
+        if (from && k < from) k = iso(new Date(y + 1, mon, +m[2]));
+        if (!from && k > todayKey()) k = iso(new Date(y - 1, mon, +m[2]));
+        return k;
+      }
+
+      // Brings entries saved by earlier versions (and old backups) up to date.
+      function migrate(st) {
+        st.days = (st.days || []).map(d => isKey(d.date) ? d : { date: parseDay(d.label) || todayKey(), summary: d.summary || '' });
+        st.gaps = (st.gaps || []).map(g => {
+          if (isKey(g.start)) return g;
+          const [a, b] = String(g.label || '').split('–');
+          const start = parseDay(a) || todayKey();
+          return { id: g.id, start, end: parseDay(b, start) || start, type: g.type, tag: g.tag, note: g.note, markers: g.markers || [] };
+        });
+        st.sleepLogs = (st.sleepLogs || []).map(x => {
+          if (typeof x !== 'string') return x;
+          const [a, ...rest] = x.split(' — ');
+          return { date: parseDay(a) || todayKey(), tag: rest.join(' — ') || x };
+        });
+        st.hold = (st.hold || []).map(h => isKey(h.date) ? h : { ...h, date: parseDay(h.date) || todayKey() });
+        st.sessions = st.sessions || [];
+        st.live = st.live || null;
+        return st;
+      }
+
       function getDefaultDemoState() {
+        const T = todayKey(), ago = n => addDays(T, -n);
         return {
           pin: DEFAULT_PIN,
           isDemo: true,
@@ -1195,36 +1255,33 @@
           ],
           chat: [
             { role: 'bot', text: 'Welcome back—no rush to catch up on anything. Want to log what happened while you were away, or just start fresh today?' },
-            { role: 'pause', text: 'Silent pause · 4 min (neutral slate — breathing or grabbing water)' }
+            { role: 'pause', text: 'Quiet for 4 min' }
           ],
           gaps: [
             {
-              id: 'g1',
-              label: 'Mon Dec 14 – Fri Dec 18',
-              type: 'gap',
-              tag: 'Skip',
-              note: '',
-              markers: []
-            },
-            {
               id: 'g2',
-              label: 'Wed Dec 2 – Sun Dec 6',
+              start: ago(24),
+              end: ago(20),
               type: 'backfilled',
               tag: 'Life Event',
-              note: 'Phone broke on the 3rd, stayed offline to handle things.',
-              markers: ['Dec 4 — Moved to a new place', 'Dec 6 — Replacement phone set up']
+              note: 'Phone broke, stayed offline to handle things.',
+              markers: [`${shortDay(ago(22))} — Moved to a new place`, `${shortDay(ago(20))} — Replacement phone set up`]
             }
           ],
           days: [
-            { label: 'Sat Dec 19', status: 'active', summary: 'Checked in · Calm evening' },
-            { label: 'Sun Dec 20', status: 'active', summary: 'Verified weekly summary' },
-            { label: 'Mon Dec 21', status: 'active', summary: 'Logged walk + grounding' },
-            { label: 'Tue Dec 22', status: 'active', summary: 'Paused after rough call' },
-            { label: 'Wed Dec 23', status: 'active', summary: '3 a.m. wake-up noted' },
-            { label: 'Thu Dec 24', status: 'active', summary: 'Outlet: fixing bike' },
-            { label: 'Fri Dec 25', status: 'active', summary: 'Quiet day, held steady' }
+            [1, 'Quiet day, held steady'], [2, 'Outlet: fixing bike'], [3, 'Rough night, took it slow'],
+            [4, 'Paused after rough call'], [5, 'Logged walk + grounding'], [6, 'Verified weekly summary'],
+            [7, 'Checked in · Calm evening'], [13, 'Short check-in'], [14, 'Walked the dog twice'],
+            [16, 'Talked with Marcus'], [18, 'Slept better'], [19, 'Back on the app'],
+            [25, 'Long day, kept it short'], [27, 'Garage time helped'], [31, 'Checked in'],
+            [33, 'Crowded store, stayed anyway'], [38, 'Checked in'], [44, 'Therapy day'], [45, 'Tired but okay'],
+            [52, 'Checked in'], [58, 'Good walk'], [66, 'First week using this']
+          ].map(([n, summary]) => ({ date: ago(n), summary })),
+          sleepLogs: [{ date: ago(3), tag: '3 a.m. wake-up' }],
+          sessions: [
+            { id: 's1', date: ago(1), length: 2520, spans: [[0, 660], [1080, 1620], [1980, 2520]] }
           ],
-          sleepLogs: ['Dec 23 — 3 a.m. wake-up'],
+          live: null,
           friction: [
             { id: 'f1', title: 'Freezing up in crowds', status: 'Active', note: 'Happened in grocery aisle' },
             { id: 'f2', title: 'Spiraling after an unexpected text', status: 'Manageable', note: 'Used quiet timer before replying' },
@@ -1242,7 +1299,7 @@
             lastNote: 'Steady pace'
           },
           hold: [
-            { id: 'h1', text: 'Was exhausted at 2 a.m. — check tomorrow if I still stand by how frustrated I sounded.', date: 'Dec 25' }
+            { id: 'h1', text: 'Was exhausted at 2 a.m. — check tomorrow if I still stand by how frustrated I sounded.', date: ago(1) }
           ],
           badges: [
             { id: 'bd1', name: 'Active in Therapy · 1m', isPublic: false },
@@ -1255,11 +1312,11 @@
           bulletins: [
             {
               id: 'bul1',
-              date: 'Dec 20, 2026',
+              date: fullDay(ago(6)),
               opening: 'Is it okay if we talk about this? How are you doing?',
-              body: 'Approved Badges: None shared yet (all Private).\nMajor Life Events: Dec 4 — Moved to a new place.\nSubstance Status: Alcohol — 18 logged days (Tracking).',
+              body: 'Approved Badges: None shared yet (all Private).\nMajor Life Events: ' + shortDay(ago(22)) + ' — Moved to a new place.\nSubstance Status: Alcohol — 18 logged days (Tracking).',
               notes: [
-                { date: 'Dec 21, 2026', text: 'Clarified in session: crowd freeze hit hardest near loud registers, not parking lot.' }
+                { date: fullDay(ago(5)), text: 'Clarified in session: crowd freeze hit hardest near loud registers, not parking lot.' }
               ]
             }
           ]
@@ -1271,7 +1328,9 @@
         s.isDemo = false;
         s.chat = [{ role: 'bot', text: 'Quiet space ready. Type whenever you want—no rush.' }];
         s.gaps = [];
-        s.days = [{ label: 'Today', status: 'active', summary: 'Started fresh' }];
+        s.days = [];
+        s.sessions = [];
+        s.live = null;
         s.sleepLogs = [];
         s.friction = [];
         s.outlets = [];
@@ -1284,14 +1343,13 @@
 
       let state = loadState();
       let currentTier = 'hour';
-      let activeGapId = null;
-      let sessionSeconds = 3600;
-      let sessionInterval = null;
+      let cursor = todayKey(); // the day the overview is centered on
+      let activeGap = null;
 
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) return JSON.parse(raw);
+          if (raw) return migrate(JSON.parse(raw));
         } catch (e) {}
         return getDefaultDemoState();
       }
@@ -1527,68 +1585,212 @@
       // 5-Tier Timeline & 60-Min Session
       // =====================================================================
       document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          currentTier = btn.dataset.tier;
-          if (currentTier === 'hour') {
-            document.getElementById('tier-hour').style.display = 'block';
-            document.getElementById('tier-overview').style.display = 'none';
-          } else {
-            document.getElementById('tier-hour').style.display = 'none';
-            document.getElementById('tier-overview').style.display = 'block';
-            renderTimelineOverview();
-          }
-        });
+        btn.addEventListener('click', () => { cursor = todayKey(); showTier(btn.dataset.tier); });
       });
 
-      function renderTimelineOverview() {
-        const titleMap = { day: 'Day View', week: 'Week View', month: 'Month View', year: 'Year View' };
-        document.getElementById('overview-title').textContent = titleMap[currentTier] || 'Timeline View';
-        const strip = document.getElementById('timeline-strip');
-
-        const gapHtml = state.gaps.map(g => `
-          <div class="day-tile ${g.type === 'backfilled' ? 'backfilled' : 'gap-tile'}" onclick="window._openGap('${g.id}')">
-            <span class="pill ${g.type === 'backfilled' ? 'blue' : 'slate'}">${g.type === 'backfilled' ? 'Backfilled' : 'No entries'}</span>
-            <strong>${escapeHtml(g.label)}</strong>
-            <span class="tiny">${g.type === 'backfilled' ? escapeHtml(g.tag) + ' · ' + g.markers.length + ' pin(s)' : 'Welcome back · tap to fill'}</span>
-          </div>
-        `).join('');
-
-        const daysHtml = state.days.map(d => `
-          <div class="day-tile active-entry">
-            <span class="pill sage">Logged</span>
-            <strong>${escapeHtml(d.label)}</strong>
-            <span class="tiny">${escapeHtml(d.summary)}</span>
-          </div>
-        `).join('');
-
-        strip.innerHTML = gapHtml + daysHtml;
-        document.getElementById('sleep-log-output').textContent = state.sleepLogs.length
-          ? 'Logged: ' + state.sleepLogs.join(' · ')
-          : 'No sleep tags logged yet.';
+      function showTier(tier) {
+        currentTier = tier;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tier === tier));
+        document.getElementById('tier-hour').style.display = tier === 'hour' ? 'block' : 'none';
+        document.getElementById('tier-overview').style.display = tier === 'hour' ? 'none' : 'block';
+        if (tier !== 'hour') renderTimelineOverview();
       }
+
+      // One pass over everything saved, grouped by date.
+      function buildIndex() {
+        const ix = {};
+        const at = k => ix[k] || (ix[k] = { notes: [], sleep: [], sessions: [], messages: 0, gap: null, pins: [] });
+        state.days.forEach(d => at(d.date).notes.push(d));
+        state.sleepLogs.forEach(x => at(x.date).sleep.push(x.tag));
+        state.sessions.forEach(x => at(x.date).sessions.push(x));
+        state.chat.forEach(m => { if (m.role === 'user' && m.at) at(iso(new Date(m.at))).messages++; });
+        state.gaps.forEach(g => {
+          for (let k = g.start; k <= g.end; k = addDays(k, 1)) at(k).gap = g;
+          g.markers.forEach(m => {
+            const k = parseDay(m, g.start);
+            at(k && k <= todayKey() ? k : g.start).pins.push(m);
+          });
+        });
+        const keys = Object.keys(ix).sort();
+        return { ix, first: keys[0] || todayKey() };
+      }
+      const hasEntry = d => !!d && (d.notes.length + d.sleep.length + d.sessions.length + d.messages) > 0;
+      function dayStatus(k, { ix, first }) {
+        const d = ix[k];
+        if (k > todayKey()) return 'future';
+        if (hasEntry(d)) return 'logged';
+        if (d && d.gap && d.gap.type === 'backfilled') return 'filled';
+        if (k === todayKey() || k < first) return 'blank';
+        return 'quiet';
+      }
+      const STATUS_TEXT = { logged: 'Logged', filled: 'Filled in later', quiet: 'No entries', blank: '', future: '' };
+      function daySummary(d) {
+        if (!d) return '';
+        if (d.notes.length) return d.notes[0].summary;
+        if (d.sessions.length) return 'Session · ' + minutes(d.sessions[0].length);
+        if (d.messages) return `${d.messages} message${d.messages > 1 ? 's' : ''}`;
+        if (d.sleep.length) return d.sleep[0];
+        return d.gap && d.gap.tag !== 'Skip' ? d.gap.tag : '';
+      }
+      function cellAttrs(k, data) {
+        const st = dayStatus(k, data), d = data.ix[k];
+        const label = [fmt(k, { weekday: 'long', month: 'long', day: 'numeric' }), STATUS_TEXT[st], daySummary(d), d && d.pins.length ? 'Event Marker: ' + d.pins.join(', ') : ''].filter(Boolean).join('. ');
+        return `type="button" data-day="${k}" class="cell ${st}${k === todayKey() ? ' today' : ''}" aria-label="${escapeHtml(label)}"${st === 'future' ? ' disabled' : ''}`;
+      }
+
+      function renderTimelineOverview() {
+        if (currentTier === 'hour') return;
+        const data = buildIndex(), T = todayKey(), c = toDate(cursor);
+        const strip = document.getElementById('timeline-strip');
+        const set = (id, t) => { document.getElementById(id).textContent = t; };
+        set('overview-title', { day: 'Day View', week: 'Week View', month: 'Month View', year: 'Year View' }[currentTier]);
+        set('overview-sub', {
+          day: 'Everything you saved on this day.',
+          week: 'Seven days at a time. Tap a day to open it.',
+          month: 'The whole month. Tap a day to open it.',
+          year: 'The big picture. Tap a month to open it.'
+        }[currentTier]);
+        document.getElementById('timeline-legend').style.display = currentTier === 'day' ? 'none' : '';
+        let end;
+
+        if (currentTier === 'day') {
+          end = cursor;
+          set('period-label', fmt(cursor, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }));
+          strip.innerHTML = dayHtml(cursor, data);
+        } else if (currentTier === 'week') {
+          const start = addDays(cursor, -c.getDay());
+          end = addDays(start, 6);
+          set('period-label', `${shortDay(start)} – ${fullDay(end)}`);
+          let h = '';
+          for (let i = 0; i < 7; i++) {
+            const k = addDays(start, i), d = data.ix[k], st = dayStatus(k, data);
+            h += `<button ${cellAttrs(k, data)}><strong>${longDay(k)}</strong>
+              ${STATUS_TEXT[st] ? `<span class="tiny">${STATUS_TEXT[st]}</span>` : ''}
+              <span>${escapeHtml(daySummary(d))}</span>
+              ${d && d.pins.length ? `<span class="tiny">📍 ${escapeHtml(d.pins[0])}</span>` : ''}</button>`;
+          }
+          strip.innerHTML = `<div class="week-grid">${h}</div>`;
+        } else if (currentTier === 'month') {
+          const y = c.getFullYear(), m = c.getMonth(), n = new Date(y, m + 1, 0).getDate();
+          end = iso(new Date(y, m, n));
+          set('period-label', fmt(cursor, { month: 'long', year: 'numeric' }));
+          let h = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<div class="dow">${x}</div>`).join('');
+          h += '<div></div>'.repeat(new Date(y, m, 1).getDay());
+          for (let i = 1; i <= n; i++) {
+            const k = iso(new Date(y, m, i)), d = data.ix[k];
+            h += `<button ${cellAttrs(k, data)}>${i}${d && d.pins.length ? ' 📍' : ''}</button>`;
+          }
+          strip.innerHTML = `<div class="month-grid">${h}</div>`;
+        } else {
+          const y = c.getFullYear();
+          end = `${y}-12-31`;
+          set('period-label', String(y));
+          let h = '';
+          for (let m = 0; m < 12; m++) {
+            const n = new Date(y, m + 1, 0).getDate(), firstKey = iso(new Date(y, m, 1));
+            let dots = '<i class="pad"></i>'.repeat(new Date(y, m, 1).getDay()), logged = 0;
+            for (let i = 1; i <= n; i++) {
+              const st = dayStatus(iso(new Date(y, m, i)), data);
+              if (st === 'logged') logged++;
+              dots += `<i class="${st}"></i>`;
+            }
+            const name = fmt(firstKey, { month: 'long' }), note = logged ? `${logged} day${logged > 1 ? 's' : ''} logged` : '';
+            h += `<button type="button" class="cell" data-month="${firstKey}"${firstKey > T ? ' disabled' : ''} aria-label="${name}${note ? '. ' + note : ''}"><strong>${name}</strong><span class="mini">${dots}</span><span class="tiny">${note || '&nbsp;'}</span></button>`;
+          }
+          strip.innerHTML = `<div class="year-grid">${h}</div>`;
+        }
+        document.getElementById('period-next').disabled = end >= T;
+
+        const recent = state.sleepLogs.slice(-3).map(x => `${shortDay(x.date)}: ${x.tag}`);
+        set('sleep-log-output', recent.length ? 'Recent: ' + recent.join(' · ') : 'No sleep tags logged yet.');
+      }
+
+      function dayHtml(k, data) {
+        const d = data.ix[k], st = dayStatus(k, data), items = [];
+        if (d) {
+          d.pins.forEach(p => items.push(`<div class="item-card">📍 ${escapeHtml(p)}</div>`));
+          d.sessions.forEach(x => items.push(`<div class="item-card"><strong>Session · ${minutes(x.length)}</strong>
+            <div class="hour-bar" style="margin:0;" role="img" aria-label="${sessionText(x.spans, x.length)}">${barHtml(x.spans, x.length)}</div>
+            <span class="tiny">${sessionText(x.spans, x.length)}</span></div>`));
+          d.notes.forEach(x => items.push(`<div class="item-card"><div class="item-top"><span style="flex:1;overflow-wrap:anywhere;">${escapeHtml(x.summary)}</span>
+            <button class="btn small subtle" data-del-note="${state.days.indexOf(x)}">Delete</button></div></div>`));
+          if (d.messages) items.push(`<div class="item-card">${d.messages} journal message${d.messages > 1 ? 's' : ''} in the chat</div>`);
+          d.sleep.forEach(x => items.push(`<div class="item-card">Night: ${escapeHtml(x)}</div>`));
+          if (d.gap && d.gap.type === 'backfilled') items.push(`<div class="item-card"><strong>Filled in later · ${gapLabel(d.gap)}</strong>
+            ${d.gap.tag && d.gap.tag !== 'Skip' ? `<span class="tiny">${escapeHtml(d.gap.tag)}</span>` : ''}${d.gap.note ? `<span>${escapeHtml(d.gap.note)}</span>` : ''}
+            <div><button class="btn small subtle" data-stretch="${k}">Open or edit</button></div></div>`);
+        }
+        if (!items.length) items.push(`<div class="item-card"><span>${k === todayKey() ? 'Nothing yet today. No rush.' : "No entries this day, and that's okay."}</span>
+          ${st === 'quiet' ? `<div><button class="btn small subtle" data-stretch="${k}">Fill in this stretch</button></div>` : ''}</div>`);
+        return items.join('') + `<div class="row"><input id="day-note-input" class="input" style="flex:1;" aria-label="Add a note to this day" placeholder="Add a note to this day..." />
+          <button id="day-note-btn" class="btn small primary">Add</button></div>`;
+      }
+
+      document.getElementById('timeline-strip').addEventListener('click', e => {
+        const t = e.target.closest('button');
+        if (!t) return;
+        if (t.dataset.day) { cursor = t.dataset.day; showTier('day'); }
+        else if (t.dataset.month) { cursor = t.dataset.month; showTier('month'); }
+        else if (t.dataset.stretch) openStretch(t.dataset.stretch);
+        else if (t.dataset.delNote) {
+          if (!confirm('Delete this note? This cannot be undone.')) return;
+          state.days.splice(+t.dataset.delNote, 1);
+          saveState(); renderTimelineOverview();
+        } else if (t.id === 'day-note-btn') addDayNote();
+      });
+      document.getElementById('timeline-strip').addEventListener('keydown', e => {
+        if (e.key === 'Enter' && e.target.id === 'day-note-input') addDayNote();
+      });
+      function addDayNote() {
+        const val = document.getElementById('day-note-input').value.trim();
+        if (!val) return;
+        state.days.push({ date: cursor, summary: val });
+        saveState(); renderTimelineOverview();
+        toast('Note saved to ' + shortDay(cursor) + '.');
+      }
+      function movePeriod(dir) {
+        const c = toDate(cursor);
+        if (currentTier === 'day') cursor = addDays(cursor, dir);
+        else if (currentTier === 'week') cursor = addDays(cursor, 7 * dir);
+        else if (currentTier === 'month') cursor = iso(new Date(c.getFullYear(), c.getMonth() + dir, 1));
+        else cursor = iso(new Date(c.getFullYear() + dir, c.getMonth(), 1));
+        if (cursor > todayKey()) cursor = todayKey();
+        renderTimelineOverview();
+      }
+      document.getElementById('period-prev').addEventListener('click', () => movePeriod(-1));
+      document.getElementById('period-next').addEventListener('click', () => movePeriod(1));
+      document.getElementById('period-today').addEventListener('click', () => { cursor = todayKey(); renderTimelineOverview(); });
 
       document.querySelectorAll('[data-sleep]').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.sleepLogs.push('Today — ' + btn.dataset.sleep);
+          const date = currentTier === 'day' ? cursor : todayKey();
+          state.sleepLogs.push({ date, tag: btn.dataset.sleep });
           saveState();
           renderTimelineOverview();
-          toast('Sleep tag logged locally.');
+          toast('Night tag saved to ' + shortDay(date) + '.');
         });
       });
 
-      // Gap Backfill Modal
-      window._openGap = id => {
-        activeGapId = id;
-        const g = state.gaps.find(x => x.id === id);
-        if (!g) return;
-        document.getElementById('gap-modal-range').textContent = `${g.label} (${g.type === 'backfilled' ? 'Backfilled Chapter' : 'No entries — neutral slate'})`;
+      // Gap Backfill Modal: opens the saved stretch, or works out the quiet stretch around a day.
+      function openStretch(k) {
+        const data = buildIndex();
+        let g = data.ix[k] && data.ix[k].gap;
+        if (!g) {
+          let start = k, end = k;
+          const open = x => dayStatus(x, data) === 'quiet' && !(data.ix[x] && data.ix[x].gap);
+          while (open(addDays(start, -1))) start = addDays(start, -1);
+          while (open(addDays(end, 1))) end = addDays(end, 1);
+          g = { id: 'g' + Date.now(), start, end, type: 'gap', tag: 'Skip', note: '', markers: [] };
+        }
+        activeGap = g;
+        document.getElementById('gap-modal-range').textContent = gapLabel(g);
         document.getElementById('gap-tag').value = g.tag || 'Skip';
         document.getElementById('gap-note').value = g.note || '';
+        document.getElementById('gap-marker-input').value = '';
         renderGapMarkers(g);
         openModal('gap-modal');
-      };
+      }
+      function keepGap(g) { if (!state.gaps.includes(g)) state.gaps.push(g); }
 
       function renderGapMarkers(g) {
         const el = document.getElementById('gap-markers-list');
@@ -1605,29 +1807,33 @@
       }
 
       window._delMarker = idx => {
-        const g = state.gaps.find(x => x.id === activeGapId);
+        const g = activeGap;
         if (!g) return;
         g.markers.splice(idx, 1);
         saveState();
         renderGapMarkers(g);
+        renderTimelineOverview();
       };
 
       document.getElementById('gap-add-marker-btn').addEventListener('click', () => {
-        const g = state.gaps.find(x => x.id === activeGapId);
+        const g = activeGap;
         const val = document.getElementById('gap-marker-input').value.trim();
         if (!g || !val) return;
         g.markers.push(val);
+        keepGap(g);
         document.getElementById('gap-marker-input').value = '';
         saveState();
         renderGapMarkers(g);
+        renderTimelineOverview();
       });
 
       document.getElementById('gap-save-btn').addEventListener('click', () => {
-        const g = state.gaps.find(x => x.id === activeGapId);
+        const g = activeGap;
         if (!g) return;
         g.tag = document.getElementById('gap-tag').value;
         g.note = document.getElementById('gap-note').value.trim();
         g.type = 'backfilled';
+        keepGap(g);
         saveState();
         renderTimelineOverview();
         closeModal('gap-modal');
@@ -1635,9 +1841,10 @@
       });
 
       document.getElementById('gap-bulletin-btn').addEventListener('click', () => {
-        const g = state.gaps.find(x => x.id === activeGapId);
+        const g = activeGap;
         if (!g) return;
-        const text = `Gap Summary (${g.label})\nContext: ${g.tag}\nEvent Markers: ${g.markers.join('; ') || 'None'}\nNote: ${g.note || '—'}`;
+        const tag = document.getElementById('gap-tag').value, note = document.getElementById('gap-note').value.trim();
+        const text = `Gap Summary (${gapLabel(g)})\nContext: ${tag}\nEvent Markers: ${g.markers.join('; ') || 'None'}\nNote: ${note || '—'}`;
         state.bulletins.unshift({
           id: 'bul' + Date.now(),
           date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
@@ -1651,24 +1858,85 @@
         toast('Gap Summary Bulletin created.');
       });
 
-      // Session Timer & Scripted Bot
-      function updateTimerDisplay() {
-        const m = String(Math.floor(sessionSeconds / 60)).padStart(2, '0');
-        const s = String(sessionSeconds % 60).padStart(2, '0');
-        document.getElementById('session-timer').textContent = `${m}:${s}`;
+      // =====================================================================
+      // Session: a 60-minute wall clock. Quiet time shows on the bar; the clock never stops.
+      // spans = [startSec, lastActivitySec, endedByUser?]
+      // =====================================================================
+      const SESSION_LEN = 3600, QUIET_AFTER = 60, CHECK_IN_AFTER = 120;
+      const minutes = sec => sec < 60 ? 'under 1 min' : Math.floor(sec / 60) + ' min';
+
+      function segments(spans, elapsed) {
+        const out = [];
+        let cur = 0;
+        spans.forEach(([a, b, ended]) => {
+          if (a > cur) out.push(['pause', a - cur]);
+          const stop = Math.min(ended ? b : b + QUIET_AFTER, elapsed);
+          if (stop > a) out.push(['active', stop - a]);
+          cur = Math.max(a, stop);
+        });
+        if (elapsed > cur) out.push(['pause', elapsed - cur]);
+        return out;
       }
-      document.getElementById('toggle-session-btn').addEventListener('click', function () {
-        if (sessionInterval) {
-          clearInterval(sessionInterval);
-          sessionInterval = null;
-          this.textContent = 'Start';
-        } else {
-          sessionInterval = setInterval(() => {
-            if (sessionSeconds > 0) { sessionSeconds--; updateTimerDisplay(); }
-          }, 1000);
-          this.textContent = 'Pause';
+      const barHtml = (spans, elapsed) => segments(spans, elapsed)
+        .map(([t, n]) => `<div class="seg-${t}" style="width:${(n / SESSION_LEN * 100).toFixed(3)}%"></div>`).join('');
+      function sessionText(spans, elapsed) {
+        const sum = t => segments(spans, elapsed).filter(x => x[0] === t).reduce((n, x) => n + x[1], 0);
+        const quiet = sum('pause');
+        return `Writing: ${minutes(sum('active'))}. Quiet: ${quiet ? minutes(quiet) : 'none'}.`;
+      }
+      const liveElapsed = () => Math.max(0, Math.min(SESSION_LEN, Math.floor((Date.now() - state.live.start) / 1000)));
+
+      function renderSession() {
+        const live = state.live, el = live ? liveElapsed() : 0, left = SESSION_LEN - el;
+        const timer = document.getElementById('session-timer'), bar = document.getElementById('hour-bar');
+        timer.textContent = `${pad2(Math.floor(left / 60))}:${pad2(left % 60)}`;
+        timer.className = 'pill ' + (live ? 'sage' : 'slate');
+        document.getElementById('toggle-session-btn').textContent = live ? 'End' : 'Start';
+        document.getElementById('simulate-pause-btn').disabled = !live;
+        bar.innerHTML = live ? barHtml(live.spans, el) : '';
+        const note = live ? sessionText(live.spans, el) + ' The clock keeps going, and quiet time is fine.'
+          : 'The bar fills in once you press Start. End anytime and it saves to your Day view.';
+        document.getElementById('session-note').textContent = note;
+        bar.setAttribute('aria-label', live ? sessionText(live.spans, el) : 'Session has not started');
+      }
+      function noteActivity() {
+        const live = state.live;
+        if (!live) return;
+        const t = liveElapsed(), last = live.spans[live.spans.length - 1];
+        if (!last[2] && t - last[1] <= QUIET_AFTER) last[1] = t; else live.spans.push([t, t]);
+        live.checkedIn = false;
+        renderSession();
+      }
+      function endSession() {
+        const live = state.live;
+        if (!live) return;
+        const length = liveElapsed();
+        state.sessions.push({ id: 's' + live.start, date: iso(new Date(live.start)), length, spans: live.spans });
+        state.live = null;
+        saveState(); renderSession(); renderTimelineOverview();
+        toast(`Session saved: ${minutes(length)}.`);
+      }
+      function tickSession() {
+        const live = state.live;
+        if (!live) return;
+        const t = liveElapsed(), last = live.spans[live.spans.length - 1];
+        if (t >= SESSION_LEN) return endSession();
+        if (state.silencePref === 'soft' && !live.checkedIn && t - last[1] >= CHECK_IN_AFTER) {
+          live.checkedIn = true; // once per quiet stretch
+          state.chat.push({ role: 'bot', text: "I'm still here, no rush." });
+          saveState(); renderChat();
         }
+        renderSession();
+      }
+      setInterval(tickSession, 1000);
+
+      document.getElementById('toggle-session-btn').addEventListener('click', () => {
+        if (state.live) return endSession();
+        state.live = { start: Date.now(), spans: [[0, 0]], checkedIn: false };
+        saveState(); renderSession();
       });
+      document.getElementById('chat-input').addEventListener('input', noteActivity);
+      window.addEventListener('pagehide', () => { if (state.live) saveState(); });
 
       document.getElementById('silence-pref').value = state.silencePref;
       document.getElementById('silence-pref').addEventListener('change', e => {
@@ -1677,11 +1945,18 @@
       });
 
       document.getElementById('simulate-pause-btn').addEventListener('click', () => {
-        state.chat.push({ role: 'pause', text: 'Silent pause logged (neutral slate — no alert)' });
+        const live = state.live;
+        if (!live) return;
+        const t = liveElapsed(), last = live.spans[live.spans.length - 1];
+        if (last[2]) return; // already paused
+        last[1] = Math.min(t, last[1] + QUIET_AFTER);
+        last[2] = 1;
+        live.checkedIn = true;
+        state.chat.push({ role: 'pause', text: 'Taking a pause' });
         if (state.silencePref === 'soft') {
           state.chat.push({ role: 'bot', text: "I'm still here, no rush." });
         }
-        saveState(); renderChat();
+        saveState(); renderChat(); renderSession();
       });
 
       function renderChat() {
@@ -1713,7 +1988,8 @@
         const input = document.getElementById('chat-input');
         const val = input.value.trim();
         if (!val) return;
-        state.chat.push({ role: 'user', text: val });
+        state.chat.push({ role: 'user', text: val, at: Date.now() });
+        noteActivity();
         state.chat.push({ role: 'bot', text: scriptedReply(val) });
         input.value = '';
         saveState(); renderChat();
@@ -1725,7 +2001,7 @@
       document.getElementById('park-hold-btn').addEventListener('click', () => {
         const val = document.getElementById('chat-input').value.trim();
         const text = val || 'Parked rough draft from 60-min session';
-        state.hold.unshift({ id: 'h' + Date.now(), text, date: 'Today' });
+        state.hold.unshift({ id: 'h' + Date.now(), text, date: todayKey() });
         document.getElementById('chat-input').value = '';
         saveState(); renderHold();
         toast('Parked in Hold for Review.');
@@ -1891,7 +2167,7 @@
         el.innerHTML = state.hold.map(h => `
           <div class="item-card">
             <div class="item-top">
-              <span class="tiny">${escapeHtml(h.date)} · Parked in Hold</span>
+              <span class="tiny">${shortDay(h.date)} · Parked in Hold</span>
               <div class="row">
                 <button class="btn small primary" onclick="window._verifyHold('${h.id}')">Verify</button>
                 <button class="btn small subtle" onclick="window._deleteHold('${h.id}')">Delete</button>
@@ -1904,11 +2180,11 @@
       window._verifyHold = id => {
         const h = state.hold.find(x => x.id === id);
         if (h) {
-          state.days.unshift({ label: h.date, status: 'active', summary: h.text.slice(0, 48) });
+          state.days.push({ date: h.date, summary: h.text });
           state.hold = state.hold.filter(x => x.id !== id);
         }
-        saveState(); renderHold();
-        toast('Verified and moved to Timeline.');
+        saveState(); renderHold(); renderTimelineOverview();
+        toast('Verified and moved to your Day view.');
       };
       window._deleteHold = id => {
         state.hold = state.hold.filter(x => x.id !== id);
@@ -1917,7 +2193,7 @@
       document.getElementById('hold-add-btn').addEventListener('click', () => {
         const val = document.getElementById('hold-new-input').value.trim();
         if (!val) return;
-        state.hold.unshift({ id: 'h' + Date.now(), text: val, date: 'Today' });
+        state.hold.unshift({ id: 'h' + Date.now(), text: val, date: todayKey() });
         document.getElementById('hold-new-input').value = '';
         saveState(); renderHold();
       });
@@ -2062,7 +2338,7 @@
           const cipher = new Uint8Array(raw.data);
           const key = await deriveKey(pw, salt);
           const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
-          state = JSON.parse(new TextDecoder().decode(decrypted));
+          state = migrate(JSON.parse(new TextDecoder().decode(decrypted)));
           saveState();
           renderAll();
           toast('Backup restored successfully.');
@@ -2103,6 +2379,7 @@
         document.getElementById('last-backup-label').textContent = state.lastBackup || 'Never';
         renderRoster();
         renderChat();
+        renderSession();
         renderResetTools();
         renderTimelineOverview();
         renderFriction();

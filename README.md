@@ -24,6 +24,8 @@ It opens with made-up sample data, which you can clear with one click.
 
 ## What works now
 
+- Day, Week, Month, and Year views, with quiet stretches you can fill in later
+- A 60-minute session with a live bar showing writing and quiet time
 - Journal chat with simple scripted replies (no AI, and keyword matching will miss things)
 - Friction Points, outlets, and plain-language substance tracking
 - Therapist Bulletins with dated follow-up notes
@@ -33,8 +35,6 @@ It opens with made-up sample data, which you can clear with one click.
 ## Still to do
 
 - [ ] Encrypt entries saved in the browser
-- [ ] Make the Day, Week, Month, and Year views different from each other
-- [ ] Connect the session activity bar to real activity (it is a fixed picture today)
 - [ ] Make the remaining reset tools interactive (only the breathing dot works today)
 - [ ] Get review from a clinician and from people with lived experience
 
@@ -44,6 +44,8 @@ It opens with made-up sample data, which you can clear with one click.
 - Some crisis phrases got a generic reply
 - Sample data came back after a full wipe
 - The Unlock button ran off the side on phones
+- Day, Week, Month, and Year all showed the same thing
+- The session bar was a fixed picture
 
 ## How it was built
 
