@@ -62,6 +62,8 @@ Your pain is not evidence. The chat bot can't report you, a therapist sees only 
 - The chat answered quieter signs of hopelessness with "Added that to your draft." It now checks in, asks directly, and shows 988
 - It read "no one would miss me" as a "no." It now treats unclear answers with care and keeps 988 in view
 
+The full log is in [TESTING.md](TESTING.md).
+
 ## How it was built
 
 Designed and directed by Evan Langston, and built and tested with the help of AI tools.
