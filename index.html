@@ -2410,9 +2410,69 @@
       }
 
       // Keyword matching only: it will miss things. The 988 button stays visible at all times.
-      const CRISIS = /\b(suicid\w*|kill(ing)? (myself|me)|end(ing)? (it all|it|my life|everything)|(want|wanna|going|ready) (to )?die|wish i (was|were) dead|better off (dead|without me)|(don'?t|do not) (want to|wanna) (be here|be alive|live|wake up|exist)|no (point|reason) (in |to )?(living|live|going on)|can'?t (go on|do this anymore|take (it|this) anymore)|hurt(ing)? myself|self[- ]?harm\w*)\b/;
+      const CRISIS = /\b(suicid\w*|kill(ing)? (myself|me)|end(ing)? (it all|it|my life|everything)|(want|wanna|going|ready) (to )?die|wish i (was|were) dead|better off (dead|without me)|(don'?t|do not) (want to|wanna) (be here|be alive|live|wake up|exist)|no (point|reason) (in |to )?(living|live|going on)|can'?t (go on|do this anymore|take (it|this) anymore)|hurt(ing)? myself|self[- ]?harm\w*|tak(e|ing) my (own )?life|unaliv\w* myself|kms|(want to|wanna|wish i could|rather) be dead)\b/;
+      // Quieter words people often use first. These get a gentle check-in, not silence.
+      const QUIET = new RegExp([
+        "(don'?t|do not|can'?t|cannot|stopped) see(ing)? (the|a|any|much) (point|reason|future)",
+        "what'?s (even )?the point( anymore| of (anything|it all|trying|any of (it|this)|life|going on|being here))?$",
+        "(there'?s |there is |see )?no point (anymore|in (anything|trying|any of (it|this)))",
+        "(want|wanna|wish i could|like|ready) (to )?(just )?(disappear|vanish|stop existing|not exist|be gone(?! (by|before|for|from|in|on|at|until|all)\\b))",
+        "(nobody|no one|noone) would (even )?(miss me|notice|care)( if i)?",
+        "(a|such a|just a) burden", "tired of (living|life|being alive|existing|being here|trying|fighting)",
+        "wish i (wasn'?t|weren'?t|was not|were not) (here|alive)", "(never been|was never|were never|wasn'?t|hadn'?t been) born",
+        "(not|never|don'?t|won'?t) wake up", "(feel|feeling|i'?m|am|is|it'?s|so|seems|everything'?s) (so |just |completely |totally )?hopeless", "no way out",
+        "nothing (really )?matters( anymore)?", "(can'?t|cannot|don'?t want to|dont wanna) keep (going|doing this|living)",
+        "(giving|given|give) up on (life|everything|myself)", "(want|need) (it|it all|everything|the pain) to (just )?(stop|end|be over)",
+        "(life|living|it|i)('?s| is|'?m| am)? ?(not|isn'?t|aint|ain'?t) worth (living|it anymore)", "(done|over) with (life|living|everything|it all)",
+        "(won'?t|will not) be (around|here) (much longer|for long|anymore)", "(when|once|after) i'?m gone", "don'?t belong (here|anywhere) anymore"
+      ].map(x => '\\b(?:' + x + ')(?!\\w)').join('|'));
       const LOSS = /\b(died|passed away|funeral|lost my (dad|father|mom|mother|brother|sister|son|daughter|wife|husband|partner|friend|buddy|grandma|grandpa|dog|cat|baby))\b/;
       const DISMISSED = /\b(gaslight\w*|dismissed me|brushed me off|didn'?t believe me)\b/;
+
+      const SLIP = /\b(slipped( up)?|had a slip|relapsed?|(drank|used|smoked|drinking|using) again|fell off the wagon)\b/;
+      const HARD = /\b(fight|fought|argu\w+|yell\w*|scream\w*|cried|crying|overwhelm\w*|exhausted|stress\w*|anxious|anxiety|panick?\w*|scared|afraid|lonely|alone|angry|furious|(nobody|no one) (listens|cares|gets it|understands)|(bad|rough|hard|awful|terrible|horrible|long) (day|night|week|time))\b/;
+      const GOOD = /\b((good|great|better|best|awesome|amazing) (day|night|week|time|news|talk)|proud|happy|excited|laugh\w*|got the job|finally (did|finished|got)|finished (my|the|it))\b/;
+      const NOT = /\b(not|never|no|isn'?t|wasn'?t|don'?t|didn'?t|can'?t|won'?t|wish)\b/;
+
+      const CHECK_IN = "That sounds heavy. I'm glad you put it into words. I'm only a script, so I'd rather ask than guess: are you having thoughts of ending your life? If it's yes, or you're not sure, you can call or text 988 any time. If you're a veteran, call and press 1. If it's no, that's okay too. Say as much as you want, or stop here.";
+      const STILL_HERE = "I hear you. You can keep going. And 988 is there by call or text, any hour, even if you're not sure it's bad enough.";
+      const SAID_YES = "Thank you for telling me the truth. Please call or text 988 now, or press 1 after calling if you're a veteran. A real person will answer. If you might act on it, call 911. If there's something nearby you could use to hurt yourself, please put some distance between you and it. Is there somebody who could sit with you tonight?";
+      const SAID_NO = "Okay. Thanks for answering me straight. If that changes, 988 is there any hour. You can keep going, or leave it here for now.";
+      const YES = /^(yes|yeah|yea|ya|yep|yup|maybe|sometimes|kinda|kind of|sort of|a little|i think so|i guess|probably|idk|i don'?t know|not sure|i'?m not sure|i have|i am|i do)\b/;
+      const NO = /^(no|nah|nope|not really|never|i'?m (okay|ok|fine|good)|not like that|not right now)\b/;
+      const flat = t => t.toLowerCase().replace(/[\u2018\u2019]/g, "'").trim();
+
+      // Did the chat just ask about ending their life? Then the next words are an answer, not a journal entry.
+      function answerToCheckIn(val) {
+        const bot = state.chat.filter(m => m.role === 'bot').pop();
+        if (bot && bot.text === STILL_HERE) return YES.test(flat(val)) && !/^i (am|do|have)\b/.test(flat(val)) ? SAID_YES : null;
+        if (!bot || !(bot.text === CHECK_IN || bot.text.includes('Are you thinking about ending your life?'))) return null;
+        const t = flat(val);
+        // A "no" only counts when it's a plain one. "No one would miss me" and "no, but..." are not.
+        const plainNo = NO.test(t) && !/^no (one|point|way|reason|body)\b/.test(t) && !/\b(but|though|except|sometimes|used to|plan|yet|think about it|thought about it)\b/.test(t);
+        if (plainNo) return SAID_NO;
+        if (/^i am (fine|okay|ok|good|not)\b/.test(t)) return / not /.test(t + ' ') && !/not (thinking|having|going)/.test(t) ? STILL_HERE : SAID_NO;
+        if (YES.test(t) || /^not (sure|yet)/.test(t) || (NO.test(t) && /\b(but|sometimes|plan|yet|thought about it|think about it)\b/.test(t))) return SAID_YES;
+        return STILL_HERE; // it asked something serious and didn't get a clear answer, so 988 stays in view
+      }
+      const JUST_START = "You don't have to know what to say. Call or text 988 and start with what you told me. They'll take it from there.";
+      // After a yes, don't slide back into journal talk.
+      function afterYes() {
+        return state.chat.slice(-6).some(m => m.role === 'bot' && (m.text === SAID_YES || m.text === JUST_START)) && !state.chat.slice(-6).some(m => m.text === SAID_NO);
+      }
+      function quietReply() {
+        if (afterYes()) return JUST_START;
+        return state.chat.slice(-8).some(m => m.text === CHECK_IN || m.text === SAID_YES) ? STILL_HERE : CHECK_IN;
+      }
+      // What to say while something is going into a draft. It answers what they said first.
+      function draftReply(val, first) {
+        const t = flat(val);
+        if (LOSS.test(t) || DISMISSED.test(t)) return scriptedReply(val);
+        if (SLIP.test(t)) return "That took honesty. A slip doesn't erase your days. It's in your draft, in your own words.";
+        if (HARD.test(t)) return "That sounds like a lot. It's in your draft, in your own words. No rush.";
+        if (GOOD.test(t) && !NOT.test(t)) return "I'm glad you got that. It's in your draft, so you can come back to it.";
+        return first ? 'Thanks for telling me. Your draft is below, in your own words.' : 'Added that to your draft.';
+      }
 
       function scriptedReply(text) {
         const low = text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
@@ -2488,6 +2548,7 @@
       });
 
       function sendMessage(val) {
+        const answer = answerToCheckIn(val);
         const m = { id: 'm' + Date.now() + Math.random().toString(36).slice(2, 6), role: 'user', text: val, at: Date.now() };
         state.chat.push(m);
         noteActivity();
@@ -2495,17 +2556,27 @@
           // Only the 988 message here. No questions and no push to save anything.
           askHidden = true;
           state.chat.push({ role: 'bot', text: scriptedReply(val) });
+        } else if (QUIET.test(flat(val).replace(/[.!?\s]+$/, ''))) {
+          // Check in first. No new question, and no push to save anything.
+          askHidden = true;
+          if (state.pending) { m.inDraft = true; state.pending.text += '\n' + val; }
+          state.chat.push({ role: 'bot', text: quietReply() });
+        } else if (answer) {
+          askHidden = true;
+          state.chat.push({ role: 'bot', text: answer });
+        } else if (afterYes()) {
+          state.chat.push({ role: 'bot', text: JUST_START });
         } else if (state.pending) {
           m.inDraft = true;
           state.pending.text += '\n' + val;
-          state.chat.push({ role: 'bot', text: 'Added that to your draft.' });
+          state.chat.push({ role: 'bot', text: draftReply(val, false) });
         } else if (askIndex !== null && !askHidden) {
           const [group, q] = QUESTIONS[askIndex];
           m.inDraft = true;
           state.pending = { q, group, text: val, date: todayKey() };
           state.chat.push({ role: 'bot', text: q });
           state.chat.splice(state.chat.indexOf(m), 2, { role: 'bot', text: q }, m); // question first, then the answer
-          state.chat.push({ role: 'bot', text: LOSS.test(val.toLowerCase()) || DISMISSED.test(val.toLowerCase()) ? scriptedReply(val) : 'Thanks for telling me. Your draft is below, in your own words.' });
+          state.chat.push({ role: 'bot', text: draftReply(val, true) });
           askIndex = null;
         } else {
           state.chat.push({ role: 'bot', text: scriptedReply(val) });
